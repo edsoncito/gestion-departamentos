@@ -25,7 +25,7 @@ interface CellProps {
 export function PaymentCell({ label, payment, compact = false, onSelect }: CellProps) {
   const state = payment ? paymentState(payment) : 'none'
   const shape = compact ? 'h-3 rounded-full' : 'h-8 rounded-lg sm:h-8'
-  const classes = `grid min-w-0 place-items-center font-mono text-xs font-bold ${shape} ${CELL_STYLE[state]}`
+  const classes = `grid min-w-0 place-items-center tabular-nums text-xs font-bold ${shape} ${CELL_STYLE[state]}`
   const style = state === 'cancel' ? { backgroundImage: HATCH } : undefined
   const text = payment
     ? `${label} · ${STATE_LABEL[state as PaymentState]} · ${formatMoney(payment.expectedAmount)}`
@@ -63,7 +63,7 @@ export function StripHeader({ periods, showYear = true }: { periods: string[]; s
         const year = period.slice(2, 4)
         const showYearMark = showYear && (index === 0 || period.endsWith('-01'))
         return (
-          <span key={period} className="pb-1 text-center font-mono text-[10px] uppercase leading-tight tracking-wide text-[var(--muted)]">
+          <span key={period} className="pb-1 text-center tabular-nums text-[10px] uppercase leading-tight tracking-wide text-[var(--muted)]">
             <span className="hidden sm:inline">{month}</span>
             <span className="sm:hidden">{month.charAt(0)}</span>
             {showYearMark ? <span className="hidden text-[9px] opacity-70 sm:block">{year}</span> : <span className="hidden text-[9px] sm:block">&nbsp;</span>}

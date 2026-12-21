@@ -206,7 +206,7 @@ export function DepartmentDetailPage() {
       <section className="panel p-5 sm:p-6" aria-labelledby="calendar-title">
         <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2">
           <div>
-            <h3 id="calendar-title" className="font-display text-base font-semibold">Calendario de pagos</h3>
+            <h3 id="calendar-title" className="text-base font-semibold">Calendario de pagos</h3>
             <p className="mt-0.5 text-[13px] text-[var(--muted)]">Últimos 12 meses. Tocá un mes para registrar o editar.</p>
           </div>
           <StripLegend />
@@ -421,7 +421,7 @@ export function DepartmentDetailPage() {
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">
               {editorMode === 'register' ? 'Registrar pago' : 'Editar pago'}
             </p>
-            <h3 id="payment-title" className="mt-1 font-display text-2xl font-semibold">
+            <h3 id="payment-title" className="mt-1 text-2xl font-semibold">
               {capitalize(formatPeriod(selectedPayment.period))}
             </h3>
 

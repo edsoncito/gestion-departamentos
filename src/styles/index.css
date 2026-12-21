@@ -1,8 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: 'Bricolage Grotesque', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
@@ -46,7 +45,7 @@
     --late: #c2392b;
     --on-late: #ffffff;
     --future-line: #b3c1b8;
-    font-family: 'Instrument Sans', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
     color: var(--text);
     background: var(--canvas);
     color-scheme: light;
@@ -132,12 +131,6 @@
     font-size: 16px;
   }
 
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-display);
-  }
-
   button,
   select,
   textarea,
@@ -181,7 +174,7 @@
   }
 
   .eyebrow {
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
     font-size: 11px;
     font-weight: 500;
     letter-spacing: 0.09em;

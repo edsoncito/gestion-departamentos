@@ -23,16 +23,16 @@ export function AccessGate({ children }: { children: ReactNode }) {
         <section className="panel w-full max-w-md overflow-hidden rounded-[28px]">
           <div className="bg-[var(--hero)] px-6 py-6 text-[var(--hero-ink)] sm:px-8">
             <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-xl bg-[var(--hero-fill)] font-display text-sm font-bold text-[#0c2b20]">GA</span>
+              <span className="grid size-11 place-items-center rounded-xl bg-[var(--hero-fill)] text-sm font-bold text-[#0c2b20]">GA</span>
               <div>
                 <p className="eyebrow !text-[10px] !text-[var(--hero-dim)]">Acceso privado</p>
-                <p className="font-display text-lg font-semibold leading-tight tracking-[-0.01em]">Gestión de alquileres</p>
+                <p className="text-lg font-semibold leading-tight tracking-[-0.01em]">Gestión de alquileres</p>
               </div>
             </div>
           </div>
 
           <div className="px-6 pb-7 pt-7 sm:px-8 sm:pb-8">
-            <h1 className="font-display text-[1.7rem] font-semibold leading-[1.1] tracking-[-0.025em] [text-wrap:balance]">
+            <h1 className="text-[1.7rem] font-semibold leading-[1.1] tracking-[-0.025em] [text-wrap:balance]">
               {configured ? 'Ingresá con tu cuenta de Google' : 'Falta configurar Google Identity'}
             </h1>
             <p className="mt-3 text-[15px] leading-6 text-[var(--muted)]">
@@ -51,7 +51,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
               disabled={!configured || loading}
               className="mt-7 flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-[var(--primary)] px-4 text-[15px] font-semibold text-[var(--on-primary)] transition hover:bg-[var(--primary-hover)] disabled:cursor-not-allowed disabled:bg-[var(--disabled)]"
             >
-              <span className="grid size-[22px] place-items-center rounded-md bg-[var(--on-primary)] font-display text-[13px] font-extrabold text-[var(--primary)]">G</span>
+              <span className="grid size-[22px] place-items-center rounded-md bg-[var(--on-primary)] text-[13px] font-extrabold text-[var(--primary)]">G</span>
               {loading ? 'Conectando…' : 'Continuar con Google'}
             </button>
 

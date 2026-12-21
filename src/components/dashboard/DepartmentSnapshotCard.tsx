@@ -29,7 +29,7 @@ export function DepartmentSnapshotCard({ item }: { item: DepartmentSnapshot }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="eyebrow">{item.id}</p>
-          <h4 className="mt-1 font-display text-xl font-semibold leading-tight">{item.name}</h4>
+          <h4 className="mt-1 text-xl font-semibold leading-tight">{item.name}</h4>
           <p className="mt-1 text-[13px] text-[var(--muted)]">{item.tenantName ?? 'Sin inquilino activo'}</p>
         </div>
         <StatusPill tone={item.tone}>{item.status}</StatusPill>
@@ -37,7 +37,7 @@ export function DepartmentSnapshotCard({ item }: { item: DepartmentSnapshot }) {
 
       <div className="mt-5 rounded-2xl bg-[var(--sunk)] p-4">
         <p className="eyebrow">Por cobrar hasta hoy</p>
-        <p className={`mt-1 font-display text-[1.8rem] font-semibold leading-none tabular-nums ${item.overdueCount ? 'text-[var(--danger-text)]' : ''}`}>
+        <p className={`mt-1 text-[1.8rem] font-semibold leading-none tabular-nums ${item.overdueCount ? 'text-[var(--danger-text)]' : ''}`}>
           {formatMoney(item.pendingAmount)}
         </p>
         <p className="mt-2 text-[13px] text-[var(--muted)]">

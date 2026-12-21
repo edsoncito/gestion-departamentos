@@ -85,7 +85,7 @@ export function DepartmentsPage() {
               className={`min-h-9 rounded-full border px-4 text-[13.5px] font-semibold ${filter === item.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--primary)]'}`}
             >
               {item.label}
-              <small className="ml-1.5 font-mono text-[11px] opacity-80">{count}</small>
+              <small className="ml-1.5 tabular-nums text-[11px] opacity-80">{count}</small>
             </button>
           )
         })}
@@ -121,14 +121,14 @@ export function DepartmentsPage() {
                   {pill}
                 </div>
                 <div>
-                  <h3 className="font-display text-[1.4rem] font-semibold leading-tight tracking-[-0.015em]">{department.name}</h3>
+                  <h3 className="text-[1.4rem] font-semibold leading-tight tracking-[-0.015em]">{department.name}</h3>
                   <p className="mt-0.5 text-[13px] text-[var(--muted)]">{department.address || 'Sin dirección registrada'}</p>
                 </div>
               </div>
 
               <div className="flex flex-1 flex-col gap-4 px-5 pb-[18px] pt-1">
                 <div className="flex min-w-0 items-center gap-2.5 rounded-[14px] bg-[var(--sunk)] px-3 py-2.5">
-                  <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] font-display text-[11px] font-bold text-[var(--primary)]">
+                  <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--primary)]">
                     {department.tenant ? initials(department.tenant.fullName) : '–'}
                   </span>
                   <span className={`truncate text-sm ${department.tenant ? 'font-medium' : 'text-[var(--muted)]'}`}>
@@ -153,7 +153,7 @@ export function DepartmentsPage() {
                       <PaymentCell key={period} compact label={cellLabel(department.name, period)} payment={findPayment(own, period)} />
                     ))}
                   </div>
-                  <div className="mt-1.5 flex justify-between font-mono text-[10px] uppercase tracking-wide text-[var(--muted)]">
+                  <div className="mt-1.5 flex justify-between tabular-nums text-[10px] uppercase tracking-wide text-[var(--muted)]">
                     <span>{formatMonthShort(periods[0])} {periods[0].slice(2, 4)}</span>
                     <span>Últimos 12 meses</span>
                     <span>{formatMonthShort(periods[11])} {periods[11].slice(2, 4)}</span>

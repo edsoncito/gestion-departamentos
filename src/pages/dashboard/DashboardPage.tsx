@@ -126,7 +126,7 @@ export function DashboardPage() {
         <section aria-labelledby="hero-title" className="flex min-w-0 flex-col justify-between gap-6 rounded-[22px] border border-[var(--hero-line)] bg-[var(--hero)] p-5 text-[var(--hero-ink)] sm:p-7">
           <p id="hero-title" className="eyebrow !text-[var(--hero-dim)]">Mensualidades de {formatPeriod(`${thisMonth}-01`)}</p>
           <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-            <strong className="font-display text-[clamp(2rem,7vw,4rem)] font-bold leading-none tracking-[-0.03em]">{formatMoney(collectedPeriod)}</strong>
+            <strong className="text-[clamp(2rem,7vw,4rem)] font-bold leading-none tracking-[-0.03em]">{formatMoney(collectedPeriod)}</strong>
             <span className="text-[var(--hero-dim)]">cobrados de {formatMoney(expected)}</span>
           </div>
           <div>
@@ -149,22 +149,22 @@ export function DashboardPage() {
         <section className="panel min-w-0 overflow-hidden" aria-label="Indicadores">
           <div className={line}>
             <span className="text-sm font-semibold">Atrasado</span>
-            <span className="row-span-2 text-right font-display text-lg font-semibold tabular-nums text-[var(--danger-text)] sm:text-[1.4rem]">{formatMoney(sum(latePayments, (payment) => payment.expectedAmount))}</span>
+            <span className="row-span-2 text-right text-lg font-semibold tabular-nums text-[var(--danger-text)] sm:text-[1.4rem]">{formatMoney(sum(latePayments, (payment) => payment.expectedAmount))}</span>
             <span className="text-[12.5px] text-[var(--muted)]">{latePayments.length ? `${latePayments.length} mensualidad${latePayments.length === 1 ? '' : 'es'} · ${lateDepartmentCount} departamento${lateDepartmentCount === 1 ? '' : 's'}` : 'Sin atrasos'}</span>
           </div>
           <div className={line}>
             <span className="text-sm font-semibold">Cobrado en {monthName}</span>
-            <span className="row-span-2 text-right font-display text-lg font-semibold tabular-nums sm:text-[1.4rem]">{formatMoney(collectedMonth)}</span>
+            <span className="row-span-2 text-right text-lg font-semibold tabular-nums sm:text-[1.4rem]">{formatMoney(collectedMonth)}</span>
             <span className="text-[12.5px] text-[var(--muted)]">Según la fecha real de pago</span>
           </div>
           <div className={line}>
             <span className="text-sm font-semibold">Ocupación</span>
-            <span className="row-span-2 text-right font-display text-lg font-semibold tabular-nums sm:text-[1.4rem]">{occupied} de {departments.length}</span>
+            <span className="row-span-2 text-right text-lg font-semibold tabular-nums sm:text-[1.4rem]">{occupied} de {departments.length}</span>
             <span className="text-[12.5px] text-[var(--muted)]">{departments.length - occupied ? `${departments.length - occupied} sin alquiler activo` : 'Todos con alquiler'}</span>
           </div>
           <div className={line}>
             <span className="text-sm font-semibold">Total histórico</span>
-            <span className="row-span-2 text-right font-display text-lg font-semibold tabular-nums sm:text-[1.4rem]">{formatMoney(totalIncome)}</span>
+            <span className="row-span-2 text-right text-lg font-semibold tabular-nums sm:text-[1.4rem]">{formatMoney(totalIncome)}</span>
             <span className="text-[12.5px] text-[var(--muted)]">{paidPayments.length} pagos registrados</span>
           </div>
         </section>
@@ -173,7 +173,7 @@ export function DashboardPage() {
       <section aria-labelledby="departments-title">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h3 id="departments-title" className="font-display text-lg font-semibold">Situación por departamento</h3>
+            <h3 id="departments-title" className="text-lg font-semibold">Situación por departamento</h3>
             <p className="mt-1 text-[13px] text-[var(--muted)]">Deudas, cobros del mes y último pago, de un vistazo.</p>
           </div>
           <Link to="/departamentos" className="text-sm font-semibold text-[var(--primary)] hover:underline">Ver todos →</Link>
@@ -186,7 +186,7 @@ export function DashboardPage() {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section className="panel p-5 sm:p-6" aria-labelledby="todo-title">
-          <h3 id="todo-title" className="font-display text-base font-semibold">Para cobrar</h3>
+          <h3 id="todo-title" className="text-base font-semibold">Para cobrar</h3>
           <p className="mt-0.5 text-[13px] text-[var(--muted)]">Vence el último día de cada mes. Primero las más antiguas.</p>
           <div className="mt-3">
             {todo.map((payment) => {

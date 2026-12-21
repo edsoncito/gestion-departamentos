@@ -40,7 +40,7 @@ export function AppLayout() {
     to === '/departamentos' && lateCount ? (
       <span
         title={`${lateCount} mensualidades atrasadas`}
-        className="ml-auto min-w-5 rounded-md bg-[var(--late)] px-1.5 text-center font-mono text-[11px] font-semibold leading-5 text-[var(--on-late)]"
+        className="ml-auto min-w-5 rounded-md bg-[var(--late)] px-1.5 text-center tabular-nums text-[11px] font-semibold leading-5 text-[var(--on-late)]"
       >
         {lateCount}
       </span>
@@ -50,10 +50,10 @@ export function AppLayout() {
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--text)] transition-colors md:grid md:grid-cols-[244px_minmax(0,1fr)] md:items-start">
       <aside className="sticky top-0 hidden h-screen flex-col gap-7 border-r border-[var(--border-soft)] bg-[var(--surface)] px-4 pb-5 pt-6 md:flex">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] font-display text-[13px] font-bold text-[var(--on-primary)]">GA</span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--primary)] text-[13px] font-bold text-[var(--on-primary)]">GA</span>
           <div className="min-w-0">
             <p className="eyebrow !text-[10px]">Sistema privado</p>
-            <h1 className="font-display text-[15px] font-semibold leading-tight tracking-[-0.01em]">Gestión de alquileres</h1>
+            <h1 className="text-[15px] font-semibold leading-tight tracking-[-0.01em]">Gestión de alquileres</h1>
           </div>
         </div>
 
@@ -70,14 +70,14 @@ export function AppLayout() {
         <div className="mt-auto grid gap-4">
           <div className="rounded-2xl bg-[var(--sunk)] p-3.5">
             <p className="eyebrow">Hoy</p>
-            <p className="mt-0.5 font-display font-semibold">{today.day}</p>
+            <p className="mt-0.5 font-semibold">{today.day}</p>
             <p className="mt-0.5 text-[12.5px] leading-4 text-[var(--muted)]">{today.note}</p>
           </div>
           <div className="flex items-center gap-2.5">
             {user?.picture ? (
               <img src={user.picture} alt="" className="size-9 rounded-full border border-[var(--border)]" referrerPolicy="no-referrer" />
             ) : (
-              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] font-display text-[12.5px] font-bold text-[var(--primary)]">{initials(userName)}</span>
+              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[12.5px] font-bold text-[var(--primary)]">{initials(userName)}</span>
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13.5px] font-semibold leading-tight">{userName}</p>
@@ -96,8 +96,8 @@ export function AppLayout() {
       <div className="min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[var(--border-soft)] bg-[var(--surface)] px-4 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] md:hidden">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-[10px] bg-[var(--primary)] font-display text-xs font-bold text-[var(--on-primary)]">GA</span>
-            <h1 className="font-display text-[15px] font-semibold">Alquileres</h1>
+            <span className="grid size-8 place-items-center rounded-[10px] bg-[var(--primary)] text-xs font-bold text-[var(--on-primary)]">GA</span>
+            <h1 className="text-[15px] font-semibold">Alquileres</h1>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -136,7 +136,7 @@ export function AppLayout() {
             <Icon name={item.icon} size={22} />
             {item.label}
             {item.to === '/departamentos' && lateCount ? (
-              <span className="absolute left-[calc(50%+6px)] top-1.5 min-w-[17px] rounded-md bg-[var(--late)] px-1 text-center font-mono text-[10px] font-semibold leading-[17px] text-[var(--on-late)]">{lateCount}</span>
+              <span className="absolute left-[calc(50%+6px)] top-1.5 min-w-[17px] rounded-md bg-[var(--late)] px-1 text-center tabular-nums text-[10px] font-semibold leading-[17px] text-[var(--on-late)]">{lateCount}</span>
             ) : null}
           </NavLink>
         ))}

@@ -16,7 +16,7 @@ export function DepartmentPaymentsChart({ items }: DepartmentPaymentsChartProps)
 
   return (
     <section className="panel p-5 sm:p-6" aria-labelledby="hist-title">
-      <h3 id="hist-title" className="font-display text-base font-semibold">Cobrado por departamento</h3>
+      <h3 id="hist-title" className="text-base font-semibold">Cobrado por departamento</h3>
       <p className="mt-0.5 text-[13px] text-[var(--muted)]">Total pagado en todos los contratos registrados.</p>
 
       <div className="mt-5 space-y-4" role="img" aria-label={`Gráfico de pagos históricos de ${items.length} departamentos`}>
