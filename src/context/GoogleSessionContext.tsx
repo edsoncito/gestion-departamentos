@@ -11,6 +11,7 @@ import {
 import {
   ALLOWED_GOOGLE_EMAIL,
   GOOGLE_CLIENT_ID,
+  GOOGLE_DRIVE_SCOPE,
   GOOGLE_SCOPES,
 } from '../config/google'
 
@@ -29,6 +30,7 @@ interface UserInfoResponse {
 interface GoogleSessionValue {
   accessToken: string | null
   configured: boolean
+  driveAuthorized: boolean
   error: string | null
   loading: boolean
   ready: boolean
@@ -68,6 +70,7 @@ function loadGoogleIdentityScript() {
 
 export function GoogleSessionProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null)
+  const [driveAuthorized, setDriveAuthorized] = useState(false)
   const [user, setUser] = useState<GoogleUser | null>(null)
   const [ready, setReady] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -109,6 +112,9 @@ export function GoogleSessionProvider({ children }: { children: ReactNode }) {
               }
 
               setAccessToken(response.access_token)
+              setDriveAuthorized(
+                window.google?.accounts.oauth2.hasGrantedAllScopes(response, GOOGLE_DRIVE_SCOPE) ?? false,
+              )
               setUser({
                 email: profile.email,
                 name: profile.name || profile.email,
@@ -161,18 +167,18 @@ export function GoogleSessionProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const disconnect = useCallback(() => {
-    if (!accessToken) return
-    window.google?.accounts.oauth2.revoke(accessToken, () => {
-      setAccessToken(null)
-      setUser(null)
-      setError(null)
-    })
-  }, [accessToken])
+    // No se revoca el permiso: la aplicación podría dejar de ver los archivos que guardó en Drive.
+    setAccessToken(null)
+    setDriveAuthorized(false)
+    setUser(null)
+    setError(null)
+  }, [])
 
   const value = useMemo<GoogleSessionValue>(
     () => ({
       accessToken,
       configured,
+      driveAuthorized,
       error,
       loading,
       ready,
@@ -180,7 +186,7 @@ export function GoogleSessionProvider({ children }: { children: ReactNode }) {
       connect,
       disconnect,
     }),
-    [accessToken, configured, connect, disconnect, error, loading, ready, user],
+    [accessToken, configured, connect, disconnect, driveAuthorized, error, loading, ready, user],
   )
 
   return (

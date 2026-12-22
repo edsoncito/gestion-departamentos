@@ -1,14 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
+import { TenantAvatar } from '../../components/tenants/TenantAvatar'
 import { TenantDataCard } from '../../components/tenants/TenantDataCard'
+import { TenantDocuments } from '../../components/tenants/TenantDocuments'
 import { TenantPayments } from '../../components/tenants/TenantPayments'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
 import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
+import { useTenantDocuments } from '../../hooks/useTenantDocuments'
 import type { ContractInput } from '../../types/database'
 import { daysUntilExpiry, expiryLabel, needsRenewal } from '../../utils/contracts'
-import { formatDate, formatMoney, initials, paymentState, toDateInputValue } from '../../utils/format'
+import { formatDate, formatMoney, paymentState, toDateInputValue } from '../../utils/format'
 
 function defaultEndDate() {
   const today = new Date()
@@ -22,6 +25,7 @@ export function TenantDetailPage() {
   const { tenantId } = useParams()
   const { assignTenant, data, finalizeContract, loading } = useRentalData()
   const tenant = data?.tenants.find((item) => item.id === tenantId)
+  const documents = useTenantDocuments(tenant)
   const contracts = useMemo(
     () => [...(data?.contracts.filter((item) => item.tenantId === tenantId) ?? [])]
       .sort((left, right) => right.startDate.localeCompare(left.startDate)),
@@ -154,7 +158,7 @@ export function TenantDetailPage() {
     <section className="space-y-7">
       <Link to="/inquilinos" className="inline-flex text-sm font-bold text-[var(--primary)] hover:underline">← Volver a inquilinos</Link>
       <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-        <span aria-hidden="true" className="grid size-20 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-2xl font-semibold text-[var(--success-text)]">{initials(tenant.fullName)}</span>
+        <TenantAvatar key={tenant.id} documents={documents} tenant={tenant} />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">{tenant.id}</p>
           <h2 className="mt-1 break-words text-[1.75rem] font-semibold leading-tight tracking-[-0.02em]">{tenant.fullName}</h2>
@@ -165,6 +169,8 @@ export function TenantDetailPage() {
         </div>
         {phoneHref ? <a href={`tel:${phoneHref}`} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-semibold hover:border-[var(--primary)]">Llamar</a> : null}
       </header>
+
+      {documents.photoError ? <p role="alert" className="rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{documents.photoError}</p> : null}
 
       <dl className="panel grid grid-cols-2 gap-px bg-[var(--border-soft)] lg:grid-cols-4">
         {stats.map((stat) => (
@@ -209,6 +215,7 @@ export function TenantDetailPage() {
             </div>
           </section>
           <TenantPayments key={tenant.id} items={payments} />
+          <TenantDocuments key={`documents-${tenant.id}`} state={documents} />
         </div>
       </div>
 

@@ -16,6 +16,7 @@ interface GoogleAccountsOAuth2 {
     callback: (response: GoogleTokenResponse) => void
     error_callback?: (error: { type: string; message?: string }) => void
   }): GoogleTokenClient
+  hasGrantedAllScopes(response: GoogleTokenResponse, ...scopes: string[]): boolean
   revoke(accessToken: string, done: () => void): void
 }
 

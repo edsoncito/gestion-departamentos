@@ -56,6 +56,18 @@ export interface Payment {
   rowNumber: number
 }
 
+export type DocumentType = 'FOTO' | 'CARNET_ANVERSO' | 'CARNET_REVERSO' | 'CONTRATO' | 'OTRO'
+
+export interface TenantDocument {
+  id: string
+  name: string
+  type: DocumentType
+  mimeType: string
+  size: number
+  createdAt: string
+  link: string
+}
+
 export interface PaymentUpdate {
   paidAmount: number | null
   paidAt: string | null

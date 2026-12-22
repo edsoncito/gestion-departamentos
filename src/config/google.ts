@@ -10,9 +10,13 @@ export const ALLOWED_GOOGLE_EMAIL =
   import.meta.env.VITE_ALLOWED_GOOGLE_EMAIL?.trim().toLowerCase() ||
   'edson.nur@gmail.com'
 
+/** Solo permite ver y modificar los archivos creados por esta aplicación. */
+export const GOOGLE_DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
+
 export const GOOGLE_SCOPES = [
   'openid',
   'email',
   'profile',
   'https://www.googleapis.com/auth/spreadsheets',
+  GOOGLE_DRIVE_SCOPE,
 ].join(' ')

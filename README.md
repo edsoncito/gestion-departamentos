@@ -29,6 +29,7 @@ primero se debe finalizar ese alquiler antes de marcarlo inactivo o en mantenimi
 - GitHub Actions y GitHub Pages
 - Google Identity Services
 - Google Sheets API
+- Google Drive API
 - PWA instalable en iPhone y otros dispositivos
 
 ## Desarrollo local
@@ -72,6 +73,18 @@ no se almacenan para uso sin conexión.
 La pestaña `Contratos` utiliza la columna `K` (`fecha_salida_real`). El estado
 `CANCELADO` de `Pagos` representa mensualidades futuras anuladas al finalizar
 anticipadamente un alquiler.
+
+## Documentos en Google Drive
+
+La foto, el carnet, los contratos y otros archivos de cada inquilino se guardan en la carpeta
+`Alquileres` del Drive de la cuenta autorizada, con una subcarpeta por inquilino. Se usa el
+permiso `drive.file`, que solo alcanza a los archivos creados por la aplicación, y cada archivo
+se identifica con propiedades privadas (`appProperties`), sin agregar datos a la hoja.
+
+Requiere activar Google Drive API en el proyecto de Google Cloud del cliente OAuth. Salir de la
+aplicación no revoca el permiso, porque podría perder el acceso a los archivos que creó. Si se
+quita el permiso desde la cuenta de Google, los archivos siguen en Drive aunque la aplicación
+deje de mostrarlos.
 
 ## Despliegue
 
