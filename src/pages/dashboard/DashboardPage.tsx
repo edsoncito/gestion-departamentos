@@ -141,7 +141,7 @@ export function DashboardPage() {
                     <td data-label="Inquilino">{tenantOf(payment)?.fullName ?? '—'}</td>
                     <td data-label="Monto" className="num">{formatMoney(payment.expectedAmount)}</td>
                     <td data-label="Estado"><PaymentStatus payment={payment} /></td>
-                    <td className="num cell-wide"><Link to={`/departamentos/${departmentOf(payment)?.id}?pago=${payment.id}`} className="btn btn-secondary btn-sm @max-[640px]:w-full">Registrar pago</Link></td>
+                    <td className="num cell-wide"><Link to={`/departamentos/${departmentOf(payment)?.id}?pago=${payment.id}`} className="btn btn-secondary btn-sm @max-[640px]:w-full">Registrar</Link></td>
                   </tr>
                 ))}
               </tbody>
