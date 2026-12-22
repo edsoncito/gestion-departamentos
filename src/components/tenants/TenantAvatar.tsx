@@ -7,24 +7,24 @@ export function TenantAvatar({ documents, tenant }: { documents: TenantDocuments
   const photo = documents.documents?.find((item) => item.type === 'FOTO')
   const url = useDriveImage(photo)
 
+  const face = url
+    ? <img src={url} alt={`Foto de ${tenant.fullName}`} className="size-14 rounded-lg object-cover" />
+    : <span aria-hidden="true" className="grid size-14 place-items-center rounded-lg bg-[var(--sunk)] text-lg font-semibold text-[var(--muted)]">{initials(tenant.fullName)}</span>
+
+  if (!documents.documents) return <span className="shrink-0">{face}</span>
+
   return (
-    <div className="flex shrink-0 items-center gap-4 sm:flex-col sm:gap-1">
-      {url ? (
-        <img src={url} alt={`Foto de ${tenant.fullName}`} className="size-20 rounded-full object-cover" />
-      ) : (
-        <span aria-hidden="true" className="grid size-20 place-items-center rounded-full bg-[var(--accent-soft)] text-2xl font-semibold text-[var(--success-text)]">{initials(tenant.fullName)}</span>
-      )}
-      {documents.documents ? (
-        <FileButton
-          accept="image/*"
-          label={photo ? 'Cambiar foto de perfil' : 'Agregar foto de perfil'}
-          disabled={Boolean(documents.busy)}
-          onSelect={(file) => void documents.upload('FOTO', file)}
-          className="inline-flex min-h-9 items-center rounded-xl px-2 text-[13px] font-semibold text-[var(--primary)] hover:underline"
-        >
-          {documents.busy === 'FOTO' ? 'Subiendo…' : photo ? 'Cambiar foto' : 'Agregar foto'}
-        </FileButton>
-      ) : null}
-    </div>
+    <FileButton
+      accept="image/*"
+      label={photo ? 'Cambiar foto de perfil' : 'Agregar foto de perfil'}
+      disabled={Boolean(documents.busy)}
+      onSelect={(file) => void documents.upload('FOTO', file)}
+      className="group relative shrink-0 rounded-lg"
+    >
+      {face}
+      <span className="mt-1 block text-center text-xs font-medium text-[var(--primary)] group-hover:underline">
+        {documents.busy === 'FOTO' ? 'Subiendo…' : photo ? 'Cambiar' : 'Agregar'}
+      </span>
+    </FileButton>
   )
 }

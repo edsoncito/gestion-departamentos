@@ -8,16 +8,8 @@ import { cellLabel, findPayment } from '../../components/ui/paymentStripUtils'
 import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
 import type { Department, DepartmentInput } from '../../types/database'
-import {
-  currentPeriod,
-  formatDate,
-  formatMoney,
-  formatMonthShort,
-  initials,
-  lastPeriods,
-  paymentState,
-  periodKey,
-} from '../../utils/format'
+import { summarizeDepartment } from '../../utils/departments'
+import { formatDate, formatMoney, formatMonthShort, lastPeriods } from '../../utils/format'
 
 const EMPTY_DEPARTMENT: DepartmentInput = {
   name: '',
@@ -35,17 +27,12 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: 'fuera', label: 'Fuera de servicio' },
 ]
 
-function occupancyLabel(department: Department) {
-  if (department.status === 'MANTENIMIENTO') return 'En mantenimiento'
-  return department.status === 'ACTIVO' ? 'Disponible' : 'Inactivo'
-}
-
 export function DepartmentsPage() {
   const { createDepartment, data, departmentViews } = useRentalData()
   const [showEditor, setShowEditor] = useState(false)
+  const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('todos')
   const periods = lastPeriods(12)
-  const thisMonth = currentPeriod()
 
   const matches = (occupied: boolean, department: Department, id: Filter) =>
     id === 'todos'
@@ -53,127 +40,81 @@ export function DepartmentsPage() {
     || (id === 'disponibles' && !occupied && department.status === 'ACTIVO')
     || (id === 'fuera' && department.status !== 'ACTIVO')
 
-  const visible = departmentViews.filter((department) => matches(Boolean(department.contract), department, filter))
+  const normalizedQuery = query.trim().toLowerCase()
+  const visible = departmentViews.filter((department) =>
+    matches(Boolean(department.contract), department, filter)
+    && [department.name, department.address, department.tenant?.fullName ?? '']
+      .some((value) => value.toLowerCase().includes(normalizedQuery)))
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <PageHeader
-          eyebrow="Inmuebles"
-          title="Departamentos"
-          description="Contrato vigente, inquilino y situación mensual de cada inmueble."
-        />
-        <button
-          type="button"
-          onClick={() => setShowEditor(true)}
-          className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] sm:w-auto"
-        >
-          <Icon name="plus" size={18} />
-          Nuevo departamento
-        </button>
+    <section className="space-y-5">
+      <PageHeader
+        title="Departamentos"
+        actions={(
+          <button type="button" onClick={() => setShowEditor(true)} className="btn btn-primary">
+            <Icon name="plus" size={16} />
+            Nuevo departamento
+          </button>
+        )}
+      />
+
+      <div className="panel">
+        <div className="flex flex-col-reverse gap-x-6 border-b border-[var(--border-soft)] px-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex gap-5 overflow-x-auto" role="group" aria-label="Filtrar departamentos">
+            {FILTERS.map((item) => (
+              <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)} className="tab">
+                {item.label}
+                <span className="tabular-nums text-xs text-[var(--muted)]">
+                  {departmentViews.filter((department) => matches(Boolean(department.contract), department, item.id)).length}
+                </span>
+              </button>
+            ))}
+          </div>
+          <input type="search" aria-label="Buscar departamento" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre, dirección o inquilino" className="field-input mt-3 md:my-2 md:max-w-72" />
+        </div>
+        {visible.length ? (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Departamento</th>
+                <th>Inquilino</th>
+                <th className="num">Mensual</th>
+                <th>Contrato hasta</th>
+                <th className="hidden @min-[860px]:table-cell">Pagos, {formatMonthShort(periods[0])} {periods[0].slice(2, 4)} a {formatMonthShort(periods[11])} {periods[11].slice(2, 4)}</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((department) => {
+                const { payments, status } = summarizeDepartment(department, data)
+                return (
+                  <tr key={department.id}>
+                    <td className="cell-wide">
+                      <Link to={`/departamentos/${department.id}`} className="font-medium hover:underline">{department.name}</Link>
+                      <span className="block text-[12.5px] text-[var(--muted)]">{department.address || 'Sin dirección'}</span>
+                    </td>
+                    <td data-label="Inquilino">{department.tenant ? <Link to={`/inquilinos/${department.tenant.id}`} className="hover:underline">{department.tenant.fullName}</Link> : <span className="text-[var(--muted)]">Sin inquilino</span>}</td>
+                    <td data-label="Mensual" className="num">{department.contract ? formatMoney(department.contract.monthlyAmount) : '—'}</td>
+                    <td data-label="Contrato hasta">{formatDate(department.contract?.endDate ?? null)}</td>
+                    <td data-label="Últimos 12 meses" className="@max-[640px]:order-last @max-[640px]:col-span-2 @min-[640px]:@max-[860px]:hidden @min-[860px]:w-56">
+                      <span className="grid grid-cols-12 gap-[2px] @max-[640px]:mt-1">
+                        {periods.map((period) => (
+                          <PaymentCell key={period} compact label={cellLabel(department.name, period)} payment={findPayment(payments, period)} />
+                        ))}
+                      </span>
+                    </td>
+                    <td data-label="Estado"><StatusPill tone={status.tone}>{status.label}</StatusPill></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        ) : (
+          <p className="p-6 text-[var(--muted)]">
+            {departmentViews.length ? 'Ningún departamento coincide con la búsqueda.' : 'Todavía no hay departamentos registrados.'}
+          </p>
+        )}
       </div>
-
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar departamentos">
-        {FILTERS.map((item) => {
-          const count = departmentViews.filter((department) => matches(Boolean(department.contract), department, item.id)).length
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-pressed={filter === item.id}
-              onClick={() => setFilter(item.id)}
-              className={`min-h-9 rounded-full border px-4 text-[13.5px] font-semibold ${filter === item.id ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--primary)]'}`}
-            >
-              {item.label}
-              <small className="ml-1.5 tabular-nums text-[11px] opacity-80">{count}</small>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-5">
-        {visible.map((department) => {
-          const contractIds = new Set(
-            data?.contracts.filter((contract) => contract.departmentId === department.id).map((contract) => contract.id),
-          )
-          const own = (data?.payments ?? []).filter((payment) => contractIds.has(payment.contractId))
-          const overdueCount = own.filter((payment) => paymentState(payment) === 'late').length
-          const currentPayment = own.find(
-            (payment) => periodKey(payment.period) === thisMonth && payment.contractId === department.contract?.id,
-          )
-          const pill = department.contract
-            ? overdueCount
-              ? <StatusPill tone="late">{overdueCount} atrasado{overdueCount === 1 ? '' : 's'}</StatusPill>
-              : currentPayment && paymentState(currentPayment) === 'due'
-                ? <StatusPill tone="due">Vence este mes</StatusPill>
-                : <StatusPill tone="paid">Al día</StatusPill>
-            : <StatusPill tone="neutral">{occupancyLabel(department)}</StatusPill>
-
-          return (
-            <Link
-              key={department.id}
-              to={`/departamentos/${department.id}`}
-              className="panel group flex flex-col overflow-hidden transition duration-150 hover:-translate-y-0.5 hover:border-[var(--primary)]"
-            >
-              <div className="grid gap-3.5 bg-gradient-to-b from-[var(--accent-soft)] to-[var(--surface)] px-5 pb-4 pt-[18px]">
-                <div className="flex items-center justify-between gap-2.5">
-                  <span className="eyebrow rounded-full bg-[var(--surface)] px-2.5 py-0.5 !text-[var(--text)]">{department.id}</span>
-                  {pill}
-                </div>
-                <div>
-                  <h3 className="text-[1.4rem] font-semibold leading-tight tracking-[-0.015em]">{department.name}</h3>
-                  <p className="mt-0.5 text-[13px] text-[var(--muted)]">{department.address || 'Sin dirección registrada'}</p>
-                </div>
-              </div>
-
-              <div className="flex flex-1 flex-col gap-4 px-5 pb-[18px] pt-1">
-                <div className="flex min-w-0 items-center gap-2.5 rounded-[14px] bg-[var(--sunk)] px-3 py-2.5">
-                  <span aria-hidden="true" className="grid size-[30px] shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--primary)]">
-                    {department.tenant ? initials(department.tenant.fullName) : '–'}
-                  </span>
-                  <span className={`truncate text-sm ${department.tenant ? 'font-medium' : 'text-[var(--muted)]'}`}>
-                    {department.tenant?.fullName ?? 'Sin inquilino activo'}
-                  </span>
-                </div>
-
-                <dl className="grid grid-cols-2 gap-3">
-                  <div className="rounded-[14px] border border-[var(--border-soft)] px-3 py-2.5">
-                    <dt className="eyebrow">Mensual</dt>
-                    <dd className="mt-0.5 font-semibold">{department.contract ? formatMoney(department.contract.monthlyAmount) : '—'}</dd>
-                  </div>
-                  <div className="rounded-[14px] border border-[var(--border-soft)] px-3 py-2.5">
-                    <dt className="eyebrow">Contrato hasta</dt>
-                    <dd className="mt-0.5 font-semibold">{formatDate(department.contract?.endDate ?? null)}</dd>
-                  </div>
-                </dl>
-
-                <div>
-                  <div className="grid grid-cols-12 gap-[3px]" aria-hidden="true">
-                    {periods.map((period) => (
-                      <PaymentCell key={period} compact label={cellLabel(department.name, period)} payment={findPayment(own, period)} />
-                    ))}
-                  </div>
-                  <div className="mt-1.5 flex justify-between tabular-nums text-[10px] uppercase tracking-wide text-[var(--muted)]">
-                    <span>{formatMonthShort(periods[0])} {periods[0].slice(2, 4)}</span>
-                    <span>Últimos 12 meses</span>
-                    <span>{formatMonthShort(periods[11])} {periods[11].slice(2, 4)}</span>
-                  </div>
-                </div>
-
-                <div className="mt-auto flex items-center justify-between text-[13px] font-semibold text-[var(--primary)]">
-                  <span>Ver detalle</span>
-                  <span className="grid size-[30px] place-items-center rounded-full bg-[var(--accent-soft)]"><Icon name="arrow" size={16} /></span>
-                </div>
-              </div>
-            </Link>
-          )
-        })}
-      </div>
-      {!visible.length ? (
-        <p className="panel p-8 text-center text-sm text-[var(--muted)]">
-          {departmentViews.length ? 'No hay departamentos en este filtro.' : 'No hay departamentos registrados.'}
-        </p>
-      ) : null}
 
       {showEditor ? (
         <DepartmentEditorModal

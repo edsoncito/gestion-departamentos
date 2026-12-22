@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Icon } from '../../components/ui/Icon'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
+import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
 import type { TenantInput } from '../../types/database'
+import { formatMoney, paymentState } from '../../utils/format'
 
 const EMPTY_TENANT: TenantInput = { fullName: '', documentId: '', phone: '' }
 
@@ -48,89 +51,69 @@ export function TenantsPage() {
   }
 
   return (
-    <section className="space-y-7">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <PageHeader
-          eyebrow="Personas"
-          title="Inquilinos"
-          description="Administrá sus datos, contratos y departamentos asignados sin perder el historial."
-        />
-        <button
-          type="button"
-          onClick={() => { setForm(EMPTY_TENANT); setSaveError(null); setShowEditor(true) }}
-          className="min-h-11 w-full shrink-0 bg-[var(--primary)] px-5 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] sm:w-auto"
-        >
-          Nuevo inquilino
-        </button>
-      </div>
-
-      <label className="block max-w-lg text-sm font-bold">
-        Buscar
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Nombre, carné o teléfono"
-          className="field-input mt-2"
-        />
-      </label>
+    <section className="space-y-5">
+      <PageHeader
+        title="Inquilinos"
+        actions={(
+          <button type="button" onClick={() => { setForm(EMPTY_TENANT); setSaveError(null); setShowEditor(true) }} className="btn btn-primary">
+            <Icon name="plus" size={16} />
+            Nuevo inquilino
+          </button>
+        )}
+      />
 
       <div className="panel">
-        {tenants.map((tenant, index) => {
-          const activeContract = data?.contracts.find(
-            (contract) => contract.tenantId === tenant.id && contract.status === 'ACTIVO',
-          )
-          const department = data?.departments.find(
-            (item) => item.id === activeContract?.departmentId,
-          )
-          return (
-            <Link
-              key={tenant.id}
-              to={`/inquilinos/${tenant.id}`}
-              className={`grid gap-4 p-5 transition hover:bg-[var(--surface-elevated)] sm:grid-cols-[1.3fr_1fr_auto] sm:items-center ${index ? 'border-t border-[var(--border-soft)]' : ''}`}
-            >
-              <div>
-                <p className="text-xs font-bold text-[var(--muted)]">{tenant.id}</p>
-                <h3 className="mt-1 text-lg font-bold">{tenant.fullName}</h3>
-                <p className="mt-1 text-sm text-[var(--muted)]">CI {tenant.documentId} · Tel. {tenant.phone}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase text-[var(--muted)]">Departamento actual</p>
-                <p className="mt-1 text-sm font-bold">{department?.name ?? 'Sin asignación'}</p>
-              </div>
-              <div className="flex items-center justify-between gap-3 sm:block sm:text-right">
-                <span className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${activeContract ? 'bg-[var(--success-bg)] text-[var(--success-text)]' : 'bg-[var(--neutral-bg)] text-[var(--neutral-text)]'}`}>
-                  {activeContract ? 'ALQUILANDO' : 'INACTIVO'}
-                </span>
-                <p className="mt-0 text-sm font-bold text-[var(--primary)] sm:mt-3">Ver perfil →</p>
-              </div>
-            </Link>
-          )
-        })}
-        {!tenants.length ? (
-          <p className="p-8 text-center text-sm text-[var(--muted)]">No se encontraron inquilinos.</p>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[var(--border-soft)] px-4 py-2">
+          <input type="search" aria-label="Buscar inquilino" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por nombre, carné o teléfono" className="field-input md:max-w-72" />
+          <p className="text-[13px] text-[var(--muted)]">{tenants.length} inquilino{tenants.length === 1 ? '' : 's'}</p>
+        </div>
+        {tenants.length ? (
+          <table className="data-table">
+            <thead><tr><th>Nombre</th><th>Carné</th><th>Teléfono</th><th>Departamento</th><th className="num">Deuda</th><th>Estado</th></tr></thead>
+            <tbody>
+              {tenants.map((tenant) => {
+                const contracts = data?.contracts.filter((contract) => contract.tenantId === tenant.id) ?? []
+                const activeContract = contracts.find((contract) => contract.status === 'ACTIVO')
+                const department = data?.departments.find((item) => item.id === activeContract?.departmentId)
+                const pending = data?.payments.filter((payment) =>
+                  contracts.some((contract) => contract.id === payment.contractId)
+                  && ['late', 'due'].includes(paymentState(payment))) ?? []
+                const late = pending.some((payment) => paymentState(payment) === 'late')
+                return (
+                  <tr key={tenant.id}>
+                    <td className="cell-wide"><Link to={`/inquilinos/${tenant.id}`} className="font-medium hover:underline">{tenant.fullName}</Link></td>
+                    <td data-label="Carné">{tenant.documentId}</td>
+                    <td data-label="Teléfono">{tenant.phone}</td>
+                    <td data-label="Departamento">{department ? <Link to={`/departamentos/${department.id}`} className="hover:underline">{department.name}</Link> : <span className="text-[var(--muted)]">Sin asignar</span>}</td>
+                    <td data-label="Deuda" className={`num ${late ? 'font-medium text-[var(--danger-text)]' : ''}`}>{formatMoney(pending.reduce((total, payment) => total + payment.expectedAmount, 0))}</td>
+                    <td data-label="Estado"><StatusPill tone={activeContract ? 'paid' : 'neutral'}>{activeContract ? 'Alquilando' : 'Inactivo'}</StatusPill></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        ) : <p className="p-6 text-[var(--muted)]">No se encontraron inquilinos.</p>}
       </div>
 
       {showEditor ? (
         <ResponsiveSheet titleId="new-tenant-title" onClose={() => setShowEditor(false)}>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">Nuevo registro</p>
-            <h3 id="new-tenant-title" className="mt-1 text-2xl font-bold">Agregar inquilino</h3>
-            <div className="mt-5 space-y-4">
-              <label className="block text-sm font-bold">Nombre completo
-                <input value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} autoFocus className="field-input mt-2" />
+            <p className="eyebrow">Nuevo registro</p>
+            <h3 id="new-tenant-title" className="text-lg font-semibold">Agregar inquilino</h3>
+            <div className="mt-5 space-y-3">
+              <label className="block text-[13px] font-medium">Nombre completo
+                <input value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} autoFocus className="field-input mt-1" />
               </label>
-              <label className="block text-sm font-bold">Carné de identidad
-                <input value={form.documentId} onChange={(event) => setForm({ ...form, documentId: event.target.value })} inputMode="numeric" className="field-input mt-2" />
+              <label className="block text-[13px] font-medium">Carné de identidad
+                <input value={form.documentId} onChange={(event) => setForm({ ...form, documentId: event.target.value })} inputMode="numeric" className="field-input mt-1" />
               </label>
-              <label className="block text-sm font-bold">Teléfono
-                <input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} inputMode="tel" className="field-input mt-2" />
+              <label className="block text-[13px] font-medium">Teléfono
+                <input value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} inputMode="tel" className="field-input mt-1" />
               </label>
             </div>
             {saveError ? <p className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p> : null}
-            <div className="mt-6 grid grid-cols-2 gap-3">
-              <button type="button" disabled={saving} onClick={() => setShowEditor(false)} className="min-h-11 border border-[var(--border)] text-sm font-bold hover:bg-[var(--canvas)]">Cancelar</button>
-              <button type="button" disabled={saving} onClick={() => void submitTenant()} className="min-h-11 bg-[var(--primary)] text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]">{saving ? 'Guardando…' : 'Guardar'}</button>
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+              <button type="button" disabled={saving} onClick={() => setShowEditor(false)} className="btn btn-secondary">Cancelar</button>
+              <button type="button" disabled={saving} onClick={() => void submitTenant()} className="btn btn-primary">{saving ? 'Guardando…' : 'Guardar'}</button>
             </div>
         </ResponsiveSheet>
       ) : null}

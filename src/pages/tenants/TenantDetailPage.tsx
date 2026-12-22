@@ -1,17 +1,22 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
 import { TenantAvatar } from '../../components/tenants/TenantAvatar'
 import { TenantDataCard } from '../../components/tenants/TenantDataCard'
 import { TenantDocuments } from '../../components/tenants/TenantDocuments'
 import { TenantPayments } from '../../components/tenants/TenantPayments'
+import { ContractStatusPill } from '../../components/ui/ContractStatusPill'
+import { PageHeader } from '../../components/ui/PageHeader'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
+import { StatStrip } from '../../components/ui/StatStrip'
 import { StatusPill } from '../../components/ui/StatusPill'
+import { Tabs } from '../../components/ui/Tabs'
 import { useRentalData } from '../../context/RentalDataContext'
 import { useTenantDocuments } from '../../hooks/useTenantDocuments'
 import type { ContractInput } from '../../types/database'
-import { daysUntilExpiry, expiryLabel, needsRenewal } from '../../utils/contracts'
 import { formatDate, formatMoney, paymentState, toDateInputValue } from '../../utils/format'
+
+const TAB_IDS = ['general', 'pagos', 'contratos', 'documentos'] as const
 
 function defaultEndDate() {
   const today = new Date()
@@ -23,6 +28,8 @@ function defaultEndDate() {
 
 export function TenantDetailPage() {
   const { tenantId } = useParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = TAB_IDS.find((id) => id === searchParams.get('ver')) ?? 'general'
   const { assignTenant, data, finalizeContract, loading } = useRentalData()
   const tenant = data?.tenants.find((item) => item.id === tenantId)
   const documents = useTenantDocuments(tenant)
@@ -91,13 +98,6 @@ export function TenantDetailPage() {
   )
   const firstContract = contracts[contracts.length - 1]
   const phoneHref = tenant.phone.replace(/[^\d+]/g, '')
-  const stats = [
-    { label: 'Debe hasta hoy', value: formatMoney(debt), detail: pending.length ? `${pending.length} pendiente${pending.length === 1 ? '' : 's'}${lateCount ? ` · ${lateCount} atrasada${lateCount === 1 ? '' : 's'}` : ''}` : 'Está al día', late: lateCount > 0 },
-    { label: 'Total pagado', value: formatMoney(totalPaid), detail: `${paid.length} pago${paid.length === 1 ? '' : 's'}`, late: false },
-    { label: 'Último pago', value: formatDate(lastPaidAt), detail: lastPaidAt ? 'Fecha real de pago' : 'Aún no hay pagos', late: false },
-    { label: 'Inquilino desde', value: formatDate(firstContract?.startDate ?? null), detail: `${contracts.length} contrato${contracts.length === 1 ? '' : 's'}`, late: false },
-  ]
-
   const openAssignment = () => {
     setAssignment({
       tenantId: tenant.id,
@@ -155,124 +155,119 @@ export function TenantDetailPage() {
   }
 
   return (
-    <section className="space-y-7">
-      <Link to="/inquilinos" className="inline-flex text-sm font-bold text-[var(--primary)] hover:underline">← Volver a inquilinos</Link>
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
-        <TenantAvatar key={tenant.id} documents={documents} tenant={tenant} />
-        <div className="min-w-0 flex-1">
-          <p className="eyebrow">{tenant.id}</p>
-          <h2 className="mt-1 break-words text-[1.75rem] font-semibold leading-tight tracking-[-0.02em]">{tenant.fullName}</h2>
-          <div className="mt-2 flex flex-wrap gap-2">
+    <section className="space-y-5">
+      <PageHeader
+        back={{ label: 'Inquilinos', to: '/inquilinos' }}
+        leading={<TenantAvatar key={tenant.id} documents={documents} tenant={tenant} />}
+        title={tenant.fullName}
+        meta={(
+          <>
             <StatusPill tone={activeContract ? 'paid' : 'neutral'}>{activeContract ? 'Alquilando' : 'Sin alquiler activo'}</StatusPill>
-            {lateCount ? <StatusPill tone="late">{`${lateCount} atrasada${lateCount === 1 ? '' : 's'}`}</StatusPill> : null}
-          </div>
-        </div>
-        {phoneHref ? <a href={`tel:${phoneHref}`} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-semibold hover:border-[var(--primary)]">Llamar</a> : null}
-      </header>
+            {currentDepartment ? <Link to={`/departamentos/${currentDepartment.id}`} className="hover:text-[var(--text)] hover:underline">{currentDepartment.name}</Link> : null}
+            <span>{tenant.id}</span>
+          </>
+        )}
+        actions={(
+          <>
+            {phoneHref ? <a href={`tel:${phoneHref}`} className="btn btn-secondary">Llamar</a> : null}
+            {activeContract ? (
+              <button type="button" onClick={() => setShowRenewal(true)} className="btn btn-primary">Renovar contrato</button>
+            ) : (
+              <button type="button" onClick={openAssignment} disabled={!availableDepartments.length} className="btn btn-primary">{availableDepartments.length ? 'Asignar departamento' : 'Sin departamentos libres'}</button>
+            )}
+          </>
+        )}
+      />
 
-      {documents.photoError ? <p role="alert" className="rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{documents.photoError}</p> : null}
+      {documents.photoError ? <p role="alert" className="rounded-lg bg-[var(--danger-bg)] px-3 py-2 text-[var(--danger-text)]">{documents.photoError}</p> : null}
 
-      <dl className="panel grid grid-cols-2 gap-px bg-[var(--border-soft)] lg:grid-cols-4">
-        {stats.map((stat) => (
-          <div key={stat.label} className="min-w-0 bg-[var(--surface)] p-4 sm:p-5">
-            <dt className="text-[13px] text-[var(--muted)]">{stat.label}</dt>
-            <dd className={`mt-1 text-lg font-semibold tabular-nums ${stat.late ? 'text-[var(--danger-text)]' : ''}`}>{stat.value}</dd>
-            <dd className="mt-0.5 text-[12.5px] text-[var(--muted)]">{stat.detail}</dd>
-          </div>
-        ))}
-      </dl>
+      <StatStrip
+        stats={[
+          { label: 'Debe hasta hoy', value: formatMoney(debt), alert: lateCount > 0, detail: pending.length ? `${pending.length} mensualidad${pending.length === 1 ? '' : 'es'}${lateCount ? `, ${lateCount} atrasada${lateCount === 1 ? '' : 's'}` : ''}` : 'Está al día' },
+          { label: 'Total pagado', value: formatMoney(totalPaid), detail: `${paid.length} pago${paid.length === 1 ? '' : 's'}` },
+          { label: 'Último pago', value: formatDate(lastPaidAt), detail: lastPaidAt ? 'Fecha real de pago' : 'Aún no hay pagos' },
+          { label: 'Inquilino desde', value: formatDate(firstContract?.startDate ?? null), detail: `${contracts.length} contrato${contracts.length === 1 ? '' : 's'}` },
+        ]}
+      />
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <TenantDataCard key={tenant.id} tenant={tenant} />
-        <div className="min-w-0 space-y-5">
-          <section className="panel p-5 sm:p-6">
-            <div className="flex flex-col gap-5">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">Alquiler actual</p>
-                <h3 className="mt-1 text-xl font-bold">{currentDepartment?.name ?? 'Sin departamento asignado'}</h3>
-                <p className="mt-1 text-sm text-[var(--muted)]">
-                  {activeContract
-                    ? `Desde ${formatDate(activeContract.startDate)} · ${formatMoney(activeContract.monthlyAmount)} mensuales · previsto hasta ${formatDate(activeContract.endDate)}`
-                    : 'El inquilino está disponible para una nueva asignación.'}
-                </p>
-                {activeContract && needsRenewal(activeContract) ? (
-                  <p className="mt-2"><StatusPill tone={daysUntilExpiry(activeContract) < 0 ? 'late' : 'due'}>{expiryLabel(activeContract)}</StatusPill></p>
-                ) : null}
-              </div>
-              <div className="grid w-full gap-3 sm:flex sm:w-auto sm:flex-wrap">
-                {activeContract && currentDepartment ? (
-                  <>
-                    <button type="button" onClick={() => setShowRenewal(true)} className="min-h-11 bg-[var(--primary)] px-4 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">Renovar contrato</button>
-                    <Link to={`/departamentos/${currentDepartment.id}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-4 text-sm font-bold hover:border-[var(--primary)]">Ver departamento</Link>
-                    <button type="button" onClick={() => { setExitDate(toDateInputValue()); setSaveError(null); setShowFinalize(true) }} className="min-h-11 bg-[var(--danger-bg)] px-4 text-sm font-bold text-[var(--danger-text)] hover:outline hover:outline-1 hover:outline-[var(--danger-border)]">Finalizar alquiler</button>
-                  </>
-                ) : (
-                  <button type="button" onClick={openAssignment} disabled={!availableDepartments.length} className="min-h-11 bg-[var(--primary)] px-5 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]">
-                    {availableDepartments.length ? 'Asignar departamento' : 'No hay departamentos disponibles'}
-                  </button>
-                )}
-              </div>
-            </div>
-          </section>
-          <TenantPayments key={tenant.id} items={payments} />
-          <TenantDocuments key={`documents-${tenant.id}`} state={documents} />
-        </div>
-      </div>
-
-      <section>
-        <div className="mb-3">
-          <h3 className="text-lg font-bold">Historial de alquileres</h3>
-          <p className="mt-1 text-sm text-[var(--muted)]">Los contratos finalizados se conservan junto con sus pagos.</p>
-        </div>
-        <div className="space-y-3 md:hidden">
-          {contracts.map((contract) => {
-            const department = data?.departments.find((item) => item.id === contract.departmentId)
-            return (
-              <article key={contract.id} className="panel p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase text-[var(--muted)]">Departamento</p>
-                    <p className="mt-1 font-bold">{department?.name ?? contract.departmentId}</p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${contract.status === 'ACTIVO' ? 'bg-[var(--success-bg)] text-[var(--success-text)]' : 'bg-[var(--neutral-bg)] text-[var(--neutral-text)]'}`}>{contract.status}</span>
+      <Tabs
+        label="Secciones del perfil"
+        current={tab}
+        onChange={(id) => setSearchParams(id === 'general' ? {} : { ver: id }, { replace: true })}
+        tabs={[
+          { id: 'general', label: 'General' },
+          { id: 'pagos', label: 'Pagos', count: payments.length },
+          { id: 'contratos', label: 'Contratos', count: contracts.length },
+          { id: 'documentos', label: 'Documentos', count: documents.documents?.filter((item) => item.type !== 'FOTO').length },
+        ]}
+      >
+        {tab === 'general' ? (
+          <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+            <TenantDataCard key={tenant.id} tenant={tenant} />
+            <div className="min-w-0 space-y-5">
+              <section className="panel" aria-labelledby="rental-title">
+                <div className="panel-header">
+                  <h3 id="rental-title" className="panel-title">Alquiler actual</h3>
+                  {activeContract ? <ContractStatusPill contract={activeContract} /> : null}
                 </div>
-                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--border-soft)] pt-4 text-sm">
-                  <div><dt className="text-[11px] uppercase text-[var(--muted)]">Ingreso</dt><dd className="mt-1">{formatDate(contract.startDate)}</dd></div>
-                  <div><dt className="text-[11px] uppercase text-[var(--muted)]">Fin previsto</dt><dd className="mt-1">{formatDate(contract.endDate)}</dd></div>
-                  <div><dt className="text-[11px] uppercase text-[var(--muted)]">Salida real</dt><dd className="mt-1">{formatDate(contract.actualExitDate)}</dd></div>
-                  <div><dt className="text-[11px] uppercase text-[var(--muted)]">Mensual</dt><dd className="mt-1 font-bold">{formatMoney(contract.monthlyAmount)}</dd></div>
-                </dl>
-              </article>
-            )
-          })}
-          {!contracts.length ? <p className="panel p-6 text-center text-sm text-[var(--muted)]">Todavía no tiene contratos registrados.</p> : null}
-        </div>
-        <div className="hidden panel overflow-x-auto md:block">
-          <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-            <thead className="bg-[var(--sunk)] text-xs uppercase tracking-wide text-[var(--muted)]"><tr><th className="px-4 py-3 font-semibold">Departamento</th><th className="px-4 py-3 font-semibold">Ingreso</th><th className="px-4 py-3 font-semibold">Vencimiento previsto</th><th className="px-4 py-3 font-semibold">Salida real</th><th className="px-4 py-3 font-semibold">Mensual</th><th className="px-4 py-3 font-semibold">Estado</th></tr></thead>
-            <tbody>
-              {contracts.map((contract) => {
-                const department = data?.departments.find((item) => item.id === contract.departmentId)
-                return <tr key={contract.id} className="border-t border-[var(--border-soft)] even:bg-[var(--surface-elevated)]"><td className="px-4 py-3 font-bold">{department?.name ?? contract.departmentId}</td><td className="px-4 py-3">{formatDate(contract.startDate)}</td><td className="px-4 py-3">{formatDate(contract.endDate)}</td><td className="px-4 py-3">{formatDate(contract.actualExitDate)}</td><td className="px-4 py-3">{formatMoney(contract.monthlyAmount)}</td><td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${contract.status === 'ACTIVO' ? 'bg-[var(--success-bg)] text-[var(--success-text)]' : 'bg-[var(--neutral-bg)] text-[var(--neutral-text)]'}`}>{contract.status}</span></td></tr>
-              })}
-              {!contracts.length ? <tr><td colSpan={6} className="px-4 py-8 text-center text-[var(--muted)]">Todavía no tiene contratos registrados.</td></tr> : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
+                {activeContract ? (
+                  <div className="flex flex-wrap items-end justify-between gap-4 p-4">
+                    <dl className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+                      <div><dt className="eyebrow">Departamento</dt><dd><Link to={`/departamentos/${activeContract.departmentId}`} className="link">{currentDepartment?.name ?? activeContract.departmentId}</Link></dd></div>
+                      <div><dt className="eyebrow">Mensual</dt><dd className="tabular-nums">{formatMoney(activeContract.monthlyAmount)}</dd></div>
+                      <div><dt className="eyebrow">Ingreso</dt><dd>{formatDate(activeContract.startDate)}</dd></div>
+                      <div><dt className="eyebrow">Vencimiento</dt><dd>{formatDate(activeContract.endDate)}</dd></div>
+                    </dl>
+                    <button type="button" onClick={() => { setExitDate(toDateInputValue()); setSaveError(null); setShowFinalize(true) }} className="btn btn-danger btn-sm max-sm:w-full">Finalizar alquiler</button>
+                  </div>
+                ) : <p className="p-4 text-[var(--muted)]">No tiene un departamento asignado.</p>}
+              </section>
+              <TenantPayments title="Pagos recientes" items={payments.slice(0, 5)} total={payments.length} onShowAll={() => setSearchParams({ ver: 'pagos' }, { replace: true })} />
+            </div>
+          </div>
+        ) : tab === 'pagos' ? (
+          <TenantPayments title="Pagos de todos sus contratos" items={payments} total={payments.length} />
+        ) : tab === 'documentos' ? (
+          <TenantDocuments key={tenant.id} state={documents} />
+        ) : (
+          <section className="panel" aria-labelledby="contracts-title">
+            <div className="panel-header"><h3 id="contracts-title" className="panel-title">Historial de contratos</h3></div>
+            {contracts.length ? (
+              <table className="data-table">
+                <thead><tr><th>Departamento</th><th>Ingreso</th><th>Vencimiento</th><th>Salida real</th><th className="num">Mensual</th><th>Estado</th></tr></thead>
+                <tbody>
+                  {contracts.map((contract) => (
+                    <tr key={contract.id}>
+                      <td className="cell-wide">
+                        <Link to={`/departamentos/${contract.departmentId}`} className="font-medium hover:underline">{data?.departments.find((item) => item.id === contract.departmentId)?.name ?? contract.departmentId}</Link>
+                        {contract.notes ? <span className="block whitespace-pre-line text-[12.5px] text-[var(--muted)]">{contract.notes}</span> : null}
+                      </td>
+                      <td data-label="Ingreso" className="whitespace-nowrap">{formatDate(contract.startDate)}</td>
+                      <td data-label="Vencimiento" className="whitespace-nowrap">{formatDate(contract.endDate)}</td>
+                      <td data-label="Salida real" className="whitespace-nowrap">{formatDate(contract.actualExitDate)}</td>
+                      <td data-label="Mensual" className="num">{formatMoney(contract.monthlyAmount)}</td>
+                      <td data-label="Estado"><ContractStatusPill contract={contract} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="p-5 text-[var(--muted)]">Todavía no tiene contratos registrados.</p>}
+          </section>
+        )}
+      </Tabs>
 
       {showAssignment ? (
         <ResponsiveSheet titleId="assign-title" onClose={() => setShowAssignment(false)}>
-            <p className="text-xs font-bold uppercase text-[var(--muted)]">Nuevo contrato</p><h3 id="assign-title" className="mt-1 text-2xl font-bold">Asignar departamento</h3>
-            <div className="mt-5 space-y-4">
-              <label className="block text-sm font-bold">Departamento<select value={assignment.departmentId} onChange={(event) => setAssignment({ ...assignment, departmentId: event.target.value })} className="field-input mt-2"><option value="">Seleccionar</option>{availableDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
-              <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm font-bold">Fecha de ingreso<input type="date" value={assignment.startDate} onChange={(event) => setAssignment({ ...assignment, startDate: event.target.value })} className="field-input mt-2" /></label><label className="block text-sm font-bold">Vencimiento previsto<input type="date" value={assignment.endDate} onChange={(event) => setAssignment({ ...assignment, endDate: event.target.value })} className="field-input mt-2" /></label></div>
-              <label className="block text-sm font-bold">Alquiler mensual (Bs)<input type="number" min="1" step="1" value={assignment.monthlyAmount || ''} onChange={(event) => setAssignment({ ...assignment, monthlyAmount: Number(event.target.value) })} className="field-input mt-2" /></label>
-              <label className="block text-sm font-bold">Observaciones<textarea rows={3} value={assignment.notes} onChange={(event) => setAssignment({ ...assignment, notes: event.target.value })} className="field-input mt-2 min-h-0 resize-y" /></label>
+            <p className="eyebrow">Nuevo contrato</p><h3 id="assign-title" className="text-lg font-semibold">Asignar departamento</h3>
+            <div className="mt-5 space-y-3">
+              <label className="block text-[13px] font-medium">Departamento<select value={assignment.departmentId} onChange={(event) => setAssignment({ ...assignment, departmentId: event.target.value })} className="field-input mt-1"><option value="">Seleccionar</option>{availableDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</select></label>
+              <div className="grid gap-4 sm:grid-cols-2"><label className="block text-[13px] font-medium">Fecha de ingreso<input type="date" value={assignment.startDate} onChange={(event) => setAssignment({ ...assignment, startDate: event.target.value })} className="field-input mt-1" /></label><label className="block text-[13px] font-medium">Vencimiento previsto<input type="date" value={assignment.endDate} onChange={(event) => setAssignment({ ...assignment, endDate: event.target.value })} className="field-input mt-1" /></label></div>
+              <label className="block text-[13px] font-medium">Alquiler mensual (Bs)<input type="number" min="1" step="1" value={assignment.monthlyAmount || ''} onChange={(event) => setAssignment({ ...assignment, monthlyAmount: Number(event.target.value) })} className="field-input mt-1" /></label>
+              <label className="block text-[13px] font-medium">Observaciones<textarea rows={3} value={assignment.notes} onChange={(event) => setAssignment({ ...assignment, notes: event.target.value })} className="field-input mt-1 min-h-0 resize-y" /></label>
             </div>
             <p className="mt-4 rounded-xl bg-[var(--warning-soft)] px-3 py-2 text-xs text-[var(--warning-text)]">Se crearán automáticamente las mensualidades desde el mes de ingreso hasta el vencimiento previsto.</p>
             {saveError ? <p className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p> : null}
-            <div className="mt-6 grid grid-cols-2 gap-3"><button type="button" disabled={saving} onClick={() => setShowAssignment(false)} className="min-h-11 border border-[var(--border)] font-bold">Cancelar</button><button type="button" disabled={saving} onClick={() => void submitAssignment()} className="min-h-11 bg-[var(--primary)] font-bold text-[var(--on-primary)] disabled:bg-[var(--disabled)]">{saving ? 'Asignando…' : 'Crear contrato'}</button></div>
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:justify-end"><button type="button" disabled={saving} onClick={() => setShowAssignment(false)} className="btn btn-secondary">Cancelar</button><button type="button" disabled={saving} onClick={() => void submitAssignment()} className="btn btn-primary">{saving ? 'Asignando…' : 'Crear contrato'}</button></div>
         </ResponsiveSheet>
       ) : null}
 
@@ -282,11 +277,11 @@ export function TenantDetailPage() {
 
       {showFinalize && activeContract ? (
         <ResponsiveSheet titleId="finalize-title" onClose={() => setShowFinalize(false)}>
-            <p className="text-xs font-bold uppercase text-[var(--danger-text)]">Cerrar contrato</p><h3 id="finalize-title" className="mt-1 text-2xl font-bold">Finalizar alquiler</h3>
+            <p className="eyebrow">Cerrar contrato</p><h3 id="finalize-title" className="text-lg font-semibold">Finalizar alquiler</h3>
             <p className="mt-3 text-sm leading-6 text-[var(--muted)]">Se conservarán los pagos realizados y las deudas ya vencidas. Las mensualidades cuyo vencimiento sea posterior a la salida quedarán canceladas.</p>
-            <label className="mt-5 block text-sm font-bold">Fecha real de salida<input type="date" min={activeContract.startDate} max={toDateInputValue()} value={exitDate} onChange={(event) => setExitDate(event.target.value)} className="field-input mt-2" /></label>
+            <label className="mt-5 block text-[13px] font-medium">Fecha real de salida<input type="date" min={activeContract.startDate} max={toDateInputValue()} value={exitDate} onChange={(event) => setExitDate(event.target.value)} className="field-input mt-1" /></label>
             {saveError ? <p className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p> : null}
-            <div className="mt-6 grid grid-cols-2 gap-3"><button type="button" disabled={saving} onClick={() => setShowFinalize(false)} className="min-h-11 border border-[var(--border)] font-bold">Volver</button><button type="button" disabled={saving} onClick={() => void submitFinalize()} className="min-h-11 bg-[var(--danger-text)] font-bold text-white disabled:bg-[var(--disabled)]">{saving ? 'Finalizando…' : 'Finalizar alquiler'}</button></div>
+            <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:justify-end"><button type="button" disabled={saving} onClick={() => setShowFinalize(false)} className="btn btn-secondary">Volver</button><button type="button" disabled={saving} onClick={() => void submitFinalize()} className="btn btn-danger">{saving ? 'Finalizando…' : 'Finalizar alquiler'}</button></div>
         </ResponsiveSheet>
       ) : null}
     </section>

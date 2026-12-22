@@ -76,7 +76,7 @@ export function ResponsiveSheet({ children, onClose, titleId }: ResponsiveSheetP
       />
       <div
         style={{ transform: offset ? `translateY(${offset}px)` : undefined }}
-        className={`relative flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full flex-col rounded-t-[28px] bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow)] sm:max-h-[calc(100dvh-3rem)] sm:max-w-lg sm:rounded-3xl ${dragging ? '' : 'transition-transform duration-200'}`}
+        className={`relative flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] w-full flex-col rounded-t-2xl bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow)] sm:max-h-[calc(100dvh-3rem)] sm:max-w-lg sm:rounded-2xl ${dragging ? '' : 'transition-transform duration-200'}`}
       >
         <div
           onPointerDown={startDrag}
@@ -85,14 +85,14 @@ export function ResponsiveSheet({ children, onClose, titleId }: ResponsiveSheetP
           onPointerCancel={endDrag}
           className="relative flex shrink-0 touch-none cursor-grab items-center justify-center pb-3 pt-3.5 active:cursor-grabbing sm:hidden"
         >
-          <div className="h-1.5 w-12 rounded-full bg-[var(--border)]" aria-hidden="true" />
+          <div className="h-1 w-10 rounded-full bg-[var(--border)]" aria-hidden="true" />
           <span className="sr-only">Deslizá hacia abajo para cerrar</span>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label="Cerrar"
-          className="absolute right-3 top-2.5 z-10 grid size-10 place-items-center rounded-full bg-[var(--sunk)] text-[var(--muted)] hover:text-[var(--text)] sm:right-4 sm:top-4"
+          className="absolute right-3 top-2.5 z-10 grid size-10 place-items-center rounded-lg text-[var(--muted)] hover:bg-[var(--sunk)] hover:text-[var(--text)] sm:right-3 sm:top-3 sm:size-8"
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />

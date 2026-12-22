@@ -47,46 +47,46 @@ export function TenantDataCard({ tenant }: { tenant: Tenant }) {
   }
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="tenant-data-title">
-      <div className="flex min-h-10 items-center justify-between gap-3">
-        <h3 id="tenant-data-title" className="text-base font-semibold">Datos personales</h3>
+    <section className="panel" aria-labelledby="tenant-data-title">
+      <div className="panel-header">
+        <h3 id="tenant-data-title" className="panel-title">Datos personales</h3>
         {form ? null : (
-          <button type="button" onClick={startEditing} className="min-h-10 border border-[var(--border)] px-4 text-sm font-semibold hover:border-[var(--primary)]">Editar</button>
+          <button type="button" onClick={startEditing} className="btn btn-secondary btn-sm">Editar</button>
         )}
       </div>
       {form ? (
-        <form onSubmit={(event) => void submit(event)} className="mt-4">
-          <div className="space-y-4">
+        <form onSubmit={(event) => void submit(event)} className="p-4">
+          <div className="space-y-3">
             {FIELDS.map((field) => (
-              <label key={field.key} className="block text-sm font-semibold">{field.label}
+              <label key={field.key} className="block text-[13px] font-medium">{field.label}
                 <input
                   value={form[field.key]}
                   onChange={(event) => { setForm({ ...form, [field.key]: event.target.value }); setSaveError(null) }}
                   inputMode={field.inputMode}
                   autoComplete={field.autoComplete}
                   disabled={saving}
-                  className="field-input mt-2 font-normal"
+                  className="field-input mt-1"
                 />
               </label>
             ))}
           </div>
           {saveError ? <p role="alert" className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p> : null}
-          <div className="mt-5 grid grid-cols-2 gap-3">
-            <button type="button" disabled={saving} onClick={() => setForm(null)} className="min-h-11 border border-[var(--border)] text-sm font-semibold">Cancelar</button>
-            <button type="submit" disabled={saving} className="min-h-11 bg-[var(--primary)] text-sm font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]">{saving ? 'Guardando…' : 'Guardar'}</button>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" disabled={saving} onClick={() => setForm(null)} className="btn btn-secondary">Cancelar</button>
+            <button type="submit" disabled={saving} className="btn btn-primary">{saving ? 'Guardando…' : 'Guardar'}</button>
           </div>
         </form>
       ) : (
         <>
-          <dl className="mt-3 text-sm">
+          <dl className="space-y-3 p-4">
             {FIELDS.map((field) => (
-              <div key={field.key} className="border-t border-[var(--border-soft)] py-3 first:border-t-0 last:pb-0">
-                <dt className="text-[13px] text-[var(--muted)]">{field.label}</dt>
-                <dd className="mt-0.5 break-words font-medium">{tenant[field.key] || '—'}</dd>
+              <div key={field.key}>
+                <dt className="eyebrow">{field.label}</dt>
+                <dd className="break-words">{tenant[field.key] || '—'}</dd>
               </div>
             ))}
           </dl>
-          <p role="status" className="text-[13px] font-medium text-[var(--success-text)]">{saved ? <span className="mt-3 block">✓ Datos guardados</span> : null}</p>
+          <p role="status" className="text-[13px] font-medium text-[var(--success-text)]">{saved ? <span className="block px-4 pb-4">Datos guardados</span> : null}</p>
         </>
       )}
     </section>

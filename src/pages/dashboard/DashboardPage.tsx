@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
 import { DepartmentPaymentsChart } from '../../components/dashboard/DepartmentPaymentsChart'
-import { DepartmentSnapshotCard, type DepartmentSnapshot } from '../../components/dashboard/DepartmentSnapshotCard'
+import { ContractStatusPill } from '../../components/ui/ContractStatusPill'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { PaymentStatus } from '../../components/ui/PaymentStatus'
+import { StatStrip } from '../../components/ui/StatStrip'
 import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
 import type { Contract, Payment } from '../../types/database'
-import { daysUntilExpiry, expiryLabel, needsRenewal } from '../../utils/contracts'
+import { needsRenewal } from '../../utils/contracts'
+import { summarizeDepartment } from '../../utils/departments'
 import {
   capitalize,
   currentPeriod,
@@ -15,242 +18,166 @@ import {
   formatMoney,
   formatPeriod,
   isSameMonth,
-  monthsLate,
   paymentState,
   periodKey,
 } from '../../utils/format'
 
 const sum = <T,>(items: T[], pick: (item: T) => number) => items.reduce((total, item) => total + pick(item), 0)
 
-function todayLabel() {
-  return capitalize(
-    new Intl.DateTimeFormat('es-BO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date()),
-  )
-}
-
 export function DashboardPage() {
-  const { data, loading } = useRentalData()
+  const { data, departmentViews, loading } = useRentalData()
   const [renewing, setRenewing] = useState<Contract | null>(null)
-  const departments = data?.departments ?? []
-  const contracts = data?.contracts ?? []
-  const payments = data?.payments ?? []
-  const tenants = data?.tenants ?? []
-  const thisMonth = currentPeriod()
-
-  const contractById = new Map(contracts.map((contract) => [contract.id, contract]))
-  const departmentById = new Map(departments.map((department) => [department.id, department]))
-  const departmentOf = (payment: Payment) => departmentById.get(contractById.get(payment.contractId)?.departmentId ?? '')
-  const paymentsOf = (departmentId: string) =>
-    payments.filter((payment) => contractById.get(payment.contractId)?.departmentId === departmentId)
-
-  const currentPayments = payments
-    .filter((payment) => periodKey(payment.period) === thisMonth && payment.status !== 'CANCELADO')
-    .sort((left, right) => (departmentOf(left)?.name ?? '').localeCompare(departmentOf(right)?.name ?? ''))
-  const expected = sum(currentPayments, (payment) => payment.expectedAmount)
-  const collectedPeriod = sum(currentPayments.filter((payment) => payment.status === 'PAGADO'), (payment) => payment.paidAmount ?? 0)
-  const percent = expected ? Math.round((collectedPeriod / expected) * 100) : 0
-  const openCurrent = currentPayments.filter((payment) => payment.status !== 'PAGADO')
-  const latePayments = payments.filter((payment) => paymentState(payment) === 'late')
-  const lateDepartmentCount = new Set(latePayments.map((payment) => contractById.get(payment.contractId)?.departmentId)).size
-  const paidPayments = payments.filter((payment) => payment.status === 'PAGADO')
-  const collectedMonth = sum(
-    paidPayments.filter((payment) => isSameMonth(payment.paidAt)),
-    (payment) => payment.paidAmount ?? 0,
-  )
-  const totalIncome = sum(paidPayments, (payment) => payment.paidAmount ?? 0)
-  const occupied = departments.filter((department) => contracts.some((contract) => contract.departmentId === department.id && contract.status === 'ACTIVO')).length
-  const todo = payments
-    .filter((payment) => ['late', 'due'].includes(paymentState(payment)))
-    .sort((left, right) => left.period.localeCompare(right.period))
-  const paymentsByDepartment = departments
-    .map((department) => {
-      const paid = paymentsOf(department.id).filter((payment) => payment.status === 'PAGADO')
-      return { amount: sum(paid, (payment) => payment.paidAmount ?? 0), id: department.id, name: department.name, paymentCount: paid.length }
-    })
-    .sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name))
-  const departmentSnapshots: DepartmentSnapshot[] = departments.map((department) => {
-    const ownPayments = paymentsOf(department.id)
-    const pending = ownPayments.filter((payment) => ['late', 'due'].includes(paymentState(payment)))
-      .sort((left, right) => left.period.localeCompare(right.period))
-    const overdueCount = pending.filter((payment) => paymentState(payment) === 'late').length
-    const current = ownPayments.filter((payment) => periodKey(payment.period) === thisMonth && payment.status !== 'CANCELADO')
-    const latestPaid = ownPayments.filter((payment) => payment.status === 'PAGADO' && payment.paidAt)
-      .sort((left, right) => (right.paidAt ?? '').localeCompare(left.paidAt ?? ''))[0]
-    const activeContract = contracts.find((contract) => contract.departmentId === department.id && contract.status === 'ACTIVO')
-    const tenant = tenants.find((item) => item.id === activeContract?.tenantId)
-    const status = overdueCount
-      ? { label: `${overdueCount} atrasada${overdueCount === 1 ? '' : 's'}`, tone: 'late' as const }
-      : pending.length
-        ? { label: 'Pendiente este mes', tone: 'due' as const }
-        : current.length && current.every((payment) => payment.status === 'PAGADO')
-          ? { label: 'Mes pagado', tone: 'paid' as const }
-          : activeContract
-            ? { label: 'Sin registro del mes', tone: 'neutral' as const }
-            : { label: department.status === 'ACTIVO' ? 'Disponible' : department.status === 'MANTENIMIENTO' ? 'Mantenimiento' : 'Inactivo', tone: 'neutral' as const }
-
-    return {
-      id: department.id,
-      name: department.name,
-      tenantName: tenant?.fullName ?? null,
-      status: status.label,
-      tone: status.tone,
-      pendingCount: pending.length,
-      overdueCount,
-      pendingAmount: sum(pending, (payment) => payment.expectedAmount),
-      expectedThisMonth: sum(current, (payment) => payment.expectedAmount),
-      collectedThisMonth: sum(current.filter((payment) => payment.status === 'PAGADO'), (payment) => payment.paidAmount ?? 0),
-      hasCurrentPeriod: current.length > 0,
-      lastPaidAt: latestPaid?.paidAt ?? null,
-      lastPaidPeriod: latestPaid?.period ?? null,
-      nextPaymentId: pending[0]?.id ?? null,
-    }
-  })
-  const expiring = contracts
-    .filter((contract) => needsRenewal(contract))
-    .sort((left, right) => left.endDate.localeCompare(right.endDate))
-  const monthName = new Intl.DateTimeFormat('es-BO', { month: 'short' }).format(new Date()).replace('.', '')
-  const line = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t border-[var(--border-soft)] px-5 py-3.5 first:border-t-0'
 
   if (!data) {
     return (
-      <section className="space-y-6">
-        <PageHeader eyebrow={todayLabel()} title="Resumen" description="Cobros, atrasos y ocupación de tus departamentos." />
-        <p className="panel p-6 text-sm text-[var(--muted)]">
+      <section className="space-y-5">
+        <PageHeader title="Resumen" />
+        <p className="panel p-5 text-[var(--muted)]">
           {loading ? 'Cargando la información de tus departamentos…' : 'No hay datos disponibles. Revisá la conexión con Google Sheets y volvé a intentar.'}
         </p>
       </section>
     )
   }
 
+  const { contracts, departments, payments, tenants } = data
+  const thisMonth = currentPeriod()
+  const contractById = new Map(contracts.map((contract) => [contract.id, contract]))
+  const departmentById = new Map(departments.map((department) => [department.id, department]))
+  const tenantById = new Map(tenants.map((tenant) => [tenant.id, tenant]))
+  const departmentOf = (payment: Payment) => departmentById.get(contractById.get(payment.contractId)?.departmentId ?? '')
+  const tenantOf = (payment: Payment) => tenantById.get(contractById.get(payment.contractId)?.tenantId ?? '')
+
+  const currentPayments = payments.filter((payment) => periodKey(payment.period) === thisMonth && payment.status !== 'CANCELADO')
+  const expected = sum(currentPayments, (payment) => payment.expectedAmount)
+  const collectedPeriod = sum(currentPayments.filter((payment) => payment.status === 'PAGADO'), (payment) => payment.paidAmount ?? 0)
+  const percent = expected ? Math.round((collectedPeriod / expected) * 100) : 0
+  const latePayments = payments.filter((payment) => paymentState(payment) === 'late')
+  const lateDepartmentCount = new Set(latePayments.map((payment) => departmentOf(payment)?.id)).size
+  const paidPayments = payments.filter((payment) => payment.status === 'PAGADO')
+  const collectedMonth = sum(paidPayments.filter((payment) => isSameMonth(payment.paidAt)), (payment) => payment.paidAmount ?? 0)
+  const occupied = departmentViews.filter((department) => department.contract).length
+  const todo = payments
+    .filter((payment) => ['late', 'due'].includes(paymentState(payment)))
+    .sort((left, right) => left.period.localeCompare(right.period))
+  const paymentsByDepartment = departments
+    .map((department) => {
+      const paid = paidPayments.filter((payment) => departmentOf(payment)?.id === department.id)
+      return { amount: sum(paid, (payment) => payment.paidAmount ?? 0), id: department.id, name: department.name, paymentCount: paid.length }
+    })
+    .sort((left, right) => right.amount - left.amount || left.name.localeCompare(right.name))
+  const expiring = contracts
+    .filter((contract) => needsRenewal(contract))
+    .sort((left, right) => left.endDate.localeCompare(right.endDate))
+
   return (
-    <section className="space-y-6">
-      <PageHeader
-        eyebrow={todayLabel()}
-        title="Resumen"
-        description="Cobros, atrasos y ocupación de tus departamentos, según tu hoja de Google Sheets."
+    <section className="space-y-5">
+      <PageHeader title="Resumen" />
+
+      <StatStrip
+        columns="lg:grid-cols-5"
+        stats={[
+          {
+            label: capitalize(formatPeriod(`${thisMonth}-01`)),
+            value: formatMoney(collectedPeriod),
+            progress: percent,
+            detail: expected ? `${percent}% de ${formatMoney(expected)}` : 'Sin mensualidades programadas',
+          },
+          {
+            label: 'Atrasado',
+            value: formatMoney(sum(latePayments, (payment) => payment.expectedAmount)),
+            alert: latePayments.length > 0,
+            detail: latePayments.length
+              ? `${latePayments.length} mensualidad${latePayments.length === 1 ? '' : 'es'}, ${lateDepartmentCount} departamento${lateDepartmentCount === 1 ? '' : 's'}`
+              : 'Sin atrasos',
+          },
+          { label: 'Ingresos del mes', value: formatMoney(collectedMonth), detail: 'Según fecha de pago' },
+          {
+            label: 'Ocupación',
+            value: `${occupied} de ${departments.length}`,
+            detail: departments.length - occupied ? `${departments.length - occupied} sin alquiler activo` : 'Todos con alquiler',
+          },
+          { label: 'Total histórico', value: formatMoney(sum(paidPayments, (payment) => payment.paidAmount ?? 0)), detail: `${paidPayments.length} pagos registrados` },
+        ]}
       />
 
       {expiring.length ? (
-        <section className="panel p-5 sm:p-6" aria-labelledby="expiring-title">
-          <h3 id="expiring-title" className="text-base font-semibold">Contratos por renovar</h3>
-          <p className="mt-0.5 text-[13px] text-[var(--muted)]">Sin renovación no se crean las mensualidades siguientes.</p>
-          <div className="mt-3">
-            {expiring.map((contract) => (
-              <div key={contract.id} className="grid items-center gap-x-4 gap-y-2 border-t border-[var(--border-soft)] py-3.5 first:border-t-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <div className="min-w-0">
-                  <p className="font-semibold">{departmentById.get(contract.departmentId)?.name ?? contract.departmentId}</p>
-                  <p className="text-[13px] text-[var(--muted)]">
-                    <Link to={`/inquilinos/${contract.tenantId}`} className="hover:text-[var(--primary)] hover:underline">{tenants.find((item) => item.id === contract.tenantId)?.fullName ?? contract.tenantId}</Link>
-                    {' '}· hasta {formatDate(contract.endDate)}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
-                  <StatusPill tone={daysUntilExpiry(contract) < 0 ? 'late' : 'due'}>{expiryLabel(contract)}</StatusPill>
-                  <button type="button" onClick={() => setRenewing(contract)} className="min-h-9 bg-[var(--primary)] px-3.5 text-[13px] font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">Renovar</button>
-                </div>
-              </div>
-            ))}
+        <section className="panel" aria-labelledby="expiring-title">
+          <div className="panel-header">
+            <h3 id="expiring-title" className="panel-title">Contratos por renovar</h3>
+            <p className="text-[12.5px] text-[var(--muted)]">Sin renovación no se crean las mensualidades siguientes</p>
           </div>
+          <table className="data-table">
+            <thead><tr><th>Departamento</th><th>Inquilino</th><th>Vencimiento</th><th className="num">Mensual</th><th>Estado</th><th><span className="sr-only">Acción</span></th></tr></thead>
+            <tbody>
+              {expiring.map((contract) => (
+                <tr key={contract.id}>
+                  <td className="cell-wide"><Link to={`/departamentos/${contract.departmentId}`} className="font-medium hover:underline">{departmentById.get(contract.departmentId)?.name ?? contract.departmentId}</Link></td>
+                  <td data-label="Inquilino"><Link to={`/inquilinos/${contract.tenantId}`} className="hover:underline">{tenantById.get(contract.tenantId)?.fullName ?? contract.tenantId}</Link></td>
+                  <td data-label="Vencimiento">{formatDate(contract.endDate)}</td>
+                  <td data-label="Mensual" className="num">{formatMoney(contract.monthlyAmount)}</td>
+                  <td data-label="Estado"><ContractStatusPill contract={contract} /></td>
+                  <td className="num cell-wide"><button type="button" onClick={() => setRenewing(contract)} className="btn btn-secondary btn-sm @max-[640px]:w-full">Renovar</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section aria-labelledby="hero-title" className="flex min-w-0 flex-col justify-between gap-6 rounded-[22px] border border-[var(--hero-line)] bg-[var(--hero)] p-5 text-[var(--hero-ink)] sm:p-7">
-          <p id="hero-title" className="eyebrow !text-[var(--hero-dim)]">Mensualidades de {formatPeriod(`${thisMonth}-01`)}</p>
-          <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-            <strong className="text-[clamp(2rem,7vw,4rem)] font-bold leading-none tracking-[-0.03em]">{formatMoney(collectedPeriod)}</strong>
-            <span className="text-[var(--hero-dim)]">cobrados de {formatMoney(expected)}</span>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)]">
+        <section className="panel" aria-labelledby="todo-title">
+          <div className="panel-header">
+            <h3 id="todo-title" className="panel-title">Por cobrar</h3>
+            <p className="text-[13px] text-[var(--muted)]">Total <b className="font-semibold tabular-nums text-[var(--text)]">{formatMoney(sum(todo, (payment) => payment.expectedAmount))}</b></p>
           </div>
-          <div>
-            <div className="h-3 overflow-hidden rounded-full bg-[rgb(255_255_255/18%)]" role="img" aria-label={`${percent}% del importe previsto para ${formatPeriod(`${thisMonth}-01`)} cobrado`}>
-              <div className="h-full rounded-full bg-[var(--hero-fill)]" style={{ width: `${Math.min(percent, 100)}%` }} />
-            </div>
-            <div className="mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 text-[13.5px] text-[var(--hero-dim)]">
-              <span><b className="font-semibold text-[var(--hero-ink)]">{percent}%</b> cobrado</span>
-              <span>
-                {!currentPayments.length
-                  ? 'Sin mensualidades programadas'
-                  : openCurrent.length
-                  ? <><b className="font-semibold text-[var(--hero-ink)]">{openCurrent.length}</b> por cobrar ({formatMoney(sum(openCurrent, (payment) => payment.expectedAmount))})</>
-                  : 'Todo cobrado este mes'}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel min-w-0 overflow-hidden" aria-label="Indicadores">
-          <div className={line}>
-            <span className="text-sm font-semibold">Atrasado</span>
-            <span className="row-span-2 text-right text-lg font-semibold tabular-nums text-[var(--danger-text)] sm:text-[1.4rem]">{formatMoney(sum(latePayments, (payment) => payment.expectedAmount))}</span>
-            <span className="text-[12.5px] text-[var(--muted)]">{latePayments.length ? `${latePayments.length} mensualidad${latePayments.length === 1 ? '' : 'es'} · ${lateDepartmentCount} departamento${lateDepartmentCount === 1 ? '' : 's'}` : 'Sin atrasos'}</span>
-          </div>
-          <div className={line}>
-            <span className="text-sm font-semibold">Cobrado en {monthName}</span>
-            <span className="row-span-2 text-right text-lg font-semibold tabular-nums sm:text-[1.4rem]">{formatMoney(collectedMonth)}</span>
-            <span className="text-[12.5px] text-[var(--muted)]">Según la fecha real de pago</span>
-          </div>
-          <div className={line}>
-            <span className="text-sm font-semibold">Ocupación</span>
-            <span className="row-span-2 text-right text-lg font-semibold tabular-nums sm:text-[1.4rem]">{occupied} de {departments.length}</span>
-            <span className="text-[12.5px] text-[var(--muted)]">{departments.length - occupied ? `${departments.length - occupied} sin alquiler activo` : 'Todos con alquiler'}</span>
-          </div>
-          <div className={line}>
-            <span className="text-sm font-semibold">Total histórico</span>
-            <span className="row-span-2 text-right text-lg font-semibold tabular-nums sm:text-[1.4rem]">{formatMoney(totalIncome)}</span>
-            <span className="text-[12.5px] text-[var(--muted)]">{paidPayments.length} pagos registrados</span>
-          </div>
-        </section>
-      </div>
-
-      <section aria-labelledby="departments-title">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h3 id="departments-title" className="text-lg font-semibold">Situación por departamento</h3>
-            <p className="mt-1 text-[13px] text-[var(--muted)]">Deudas, cobros del mes y último pago, de un vistazo.</p>
-          </div>
-          <Link to="/departamentos" className="text-sm font-semibold text-[var(--primary)] hover:underline">Ver todos →</Link>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          {departmentSnapshots.map((item) => <DepartmentSnapshotCard key={item.id} item={item} />)}
-        </div>
-        {!departments.length ? <p className="panel p-6 text-center text-sm text-[var(--muted)]">Todavía no hay departamentos registrados.</p> : null}
-      </section>
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <section className="panel p-5 sm:p-6" aria-labelledby="todo-title">
-          <h3 id="todo-title" className="text-base font-semibold">Para cobrar</h3>
-          <p className="mt-0.5 text-[13px] text-[var(--muted)]">Vence el último día de cada mes. Primero las más antiguas.</p>
-          <div className="mt-3">
-            {todo.map((payment) => {
-              const department = departmentOf(payment)
-              const contract = contractById.get(payment.contractId)
-              const tenant = tenants.find((item) => item.id === contract?.tenantId)
-              const late = paymentState(payment) === 'late'
-              const months = monthsLate(periodKey(payment.period))
-              return (
-                <div key={payment.id} className="grid items-center gap-x-4 gap-y-2 border-t border-[var(--border-soft)] py-3.5 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto]">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{department?.name} · {capitalize(formatPeriod(payment.period))}</p>
-                    <p className="text-[13px] text-[var(--muted)]">{tenant?.fullName ?? '—'} · {formatMoney(payment.expectedAmount)}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
-                    <StatusPill tone={late ? 'late' : 'due'}>{late ? `Atrasado ${months} ${months === 1 ? 'mes' : 'meses'}` : 'Vence este mes'}</StatusPill>
-                    <Link
-                      to={`/departamentos/${department?.id}?pago=${payment.id}`}
-                      className="inline-flex min-h-9 items-center rounded-xl bg-[var(--primary)] px-3.5 text-[13px] font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]"
-                    >
-                      Registrar
-                    </Link>
-                  </div>
-                </div>
-              )
-            })}
-            {!todo.length ? <p className="py-6 text-center text-sm text-[var(--muted)]">No hay mensualidades por cobrar.</p> : null}
-          </div>
+          {todo.length ? (
+            <table className="data-table">
+              <thead><tr><th>Periodo</th><th>Departamento</th><th>Inquilino</th><th className="num">Monto</th><th>Estado</th><th><span className="sr-only">Acción</span></th></tr></thead>
+              <tbody>
+                {todo.map((payment) => (
+                  <tr key={payment.id}>
+                    <td className="cell-wide whitespace-nowrap font-medium">{capitalize(formatPeriod(payment.period))}</td>
+                    <td data-label="Departamento">{departmentOf(payment)?.name ?? '—'}</td>
+                    <td data-label="Inquilino">{tenantOf(payment)?.fullName ?? '—'}</td>
+                    <td data-label="Monto" className="num">{formatMoney(payment.expectedAmount)}</td>
+                    <td data-label="Estado"><PaymentStatus payment={payment} /></td>
+                    <td className="num cell-wide"><Link to={`/departamentos/${departmentOf(payment)?.id}?pago=${payment.id}`} className="btn btn-secondary btn-sm @max-[640px]:w-full">Registrar pago</Link></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="p-5 text-[var(--muted)]">No hay mensualidades por cobrar.</p>}
         </section>
 
         <DepartmentPaymentsChart items={paymentsByDepartment} />
       </div>
+
+      <section className="panel" aria-labelledby="departments-title">
+        <div className="panel-header">
+          <h3 id="departments-title" className="panel-title">Situación por departamento</h3>
+          <Link to="/departamentos" className="link text-[13px]">Ver todos</Link>
+        </div>
+        {departmentViews.length ? (
+          <table className="data-table">
+            <thead><tr><th>Departamento</th><th>Inquilino</th><th>Último pago</th><th>Contrato hasta</th><th className="num">Deuda</th><th>Estado</th></tr></thead>
+            <tbody>
+              {departmentViews.map((department) => {
+                const summary = summarizeDepartment(department, data)
+                return (
+                  <tr key={department.id}>
+                    <td className="cell-wide"><Link to={`/departamentos/${department.id}`} className="font-medium hover:underline">{department.name}</Link></td>
+                    <td data-label="Inquilino">{department.tenant ? <Link to={`/inquilinos/${department.tenant.id}`} className="hover:underline">{department.tenant.fullName}</Link> : <span className="text-[var(--muted)]">Sin inquilino</span>}</td>
+                    <td data-label="Último pago">{formatDate(summary.lastPaid?.paidAt ?? null)}</td>
+                    <td data-label="Contrato hasta">{formatDate(department.contract?.endDate ?? null)}</td>
+                    <td data-label="Deuda" className={`num ${summary.overdueCount ? 'font-medium text-[var(--danger-text)]' : ''}`}>{formatMoney(summary.pendingAmount)}</td>
+                    <td data-label="Estado"><StatusPill tone={summary.status.tone}>{summary.status.label}</StatusPill></td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        ) : <p className="p-5 text-[var(--muted)]">Todavía no hay departamentos registrados.</p>}
+      </section>
 
       {renewing ? <RenewContractSheet contract={renewing} onClose={() => setRenewing(null)} /> : null}
     </section>

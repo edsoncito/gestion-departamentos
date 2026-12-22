@@ -106,3 +106,11 @@ export function initials(name: string) {
     .join('')
     .toUpperCase()
 }
+
+export const PAYMENT_METHODS: Record<string, string> = {
+  QR: 'QR',
+  EFECTIVO: 'Efectivo',
+  TRANSFERENCIA: 'Transferencia',
+  OTRO: 'Otro',
+  '': '—',
+}

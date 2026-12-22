@@ -7,7 +7,7 @@ import { formatDate, toDateInputValue } from '../../utils/format'
 import { FileButton } from '../ui/FileButton'
 
 const ACCEPT = 'image/*,application/pdf'
-const UPLOAD_CLASS = 'inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--border)] px-4 text-sm font-semibold hover:border-[var(--primary)]'
+const UPLOAD_CLASS = 'btn btn-secondary btn-sm'
 
 function useDocumentLink() {
   const { user } = useGoogleSession()
@@ -74,9 +74,9 @@ function DocumentList({ action, empty, state, title, type }: { action: string; e
   const documents = state.documents?.filter((item) => item.type === type) ?? []
 
   return (
-    <div className="border-t border-[var(--border-soft)] pt-5">
+    <div className="border-t border-[var(--border-soft)] pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h4 className="text-sm font-semibold">{title}</h4>
+        <h4 className="text-[13.5px] font-medium">{title}</h4>
         <FileButton accept={ACCEPT} label={action} disabled={Boolean(state.busy)} onSelect={(file) => void state.upload(type, file)} className={UPLOAD_CLASS}>
           {state.busy === type ? 'Subiendo…' : action}
         </FileButton>
@@ -84,7 +84,7 @@ function DocumentList({ action, empty, state, title, type }: { action: string; e
       {documents.map((document) => (
         <div key={document.id} className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <div className="min-w-0 flex-1 basis-48">
-            <a href={linkOf(document)} target="_blank" rel="noreferrer" className="block break-words text-sm font-semibold text-[var(--primary)] hover:underline">{document.name}</a>
+            <a href={linkOf(document)} target="_blank" rel="noreferrer" className="block break-words font-medium text-[var(--primary)] hover:underline">{document.name}</a>
             <p className="text-[13px] text-[var(--muted)]">Subido el {formatDate(toDateInputValue(new Date(document.createdAt)))} · {formatFileSize(document.size)}</p>
           </div>
           <RemoveButton document={document} state={state} />
@@ -99,25 +99,28 @@ export function TenantDocuments({ state }: { state: TenantDocumentsState }) {
   const { connect, loading } = useGoogleSession()
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="tenant-documents-title">
-      <h3 id="tenant-documents-title" className="text-base font-semibold">Documentos</h3>
-      <p className="mt-0.5 text-[13px] text-[var(--muted)]">Se guardan privados en tu Google Drive, en la carpeta Alquileres.</p>
+    <section className="panel" aria-labelledby="tenant-documents-title">
+      <div className="panel-header">
+        <h3 id="tenant-documents-title" className="panel-title">Documentos</h3>
+        <p className="text-[12.5px] text-[var(--muted)]">Carpeta privada Alquileres en tu Google Drive</p>
+      </div>
+      <div className="p-4">
       {state.error ? (
-        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">
           <span className="min-w-0 flex-1 basis-60">{state.error}</span>
           {state.documents ? null : <button type="button" onClick={state.reload} className="min-h-10 px-2 font-semibold hover:underline">Reintentar</button>}
         </div>
       ) : null}
       {!state.authorized ? (
-        <div className="mt-4">
-          <p className="text-sm">Para subir fotos y documentos, autorizá a la aplicación a guardar archivos en tu Drive. Solo podrá ver los que ella misma cree.</p>
-          <button type="button" disabled={loading} onClick={connect} className="mt-4 min-h-11 bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]">{loading ? 'Conectando…' : 'Autorizar Google Drive'}</button>
+        <div>
+          <p className="max-w-prose">Para subir fotos y documentos, autorizá a la aplicación a guardar archivos en tu Drive. Solo podrá ver los que ella misma cree.</p>
+          <button type="button" disabled={loading} onClick={connect} className="btn btn-primary mt-4">{loading ? 'Conectando…' : 'Autorizar Google Drive'}</button>
         </div>
       ) : state.documents ? (
-        <div className="mt-5 space-y-5">
+        <div className="space-y-5">
           <div>
-            <h4 className="text-sm font-semibold">Carnet de identidad</h4>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <h4 className="text-[13.5px] font-medium">Carnet de identidad</h4>
+            <div className="mt-2 grid max-w-2xl gap-4 sm:grid-cols-2">
               <CardSide state={state} title="Anverso" type="CARNET_ANVERSO" />
               <CardSide state={state} title="Reverso" type="CARNET_REVERSO" />
             </div>
@@ -126,8 +129,9 @@ export function TenantDocuments({ state }: { state: TenantDocumentsState }) {
           <DocumentList state={state} type="OTRO" title="Otros documentos" action="Subir documento" empty="Recibos, garantías o cualquier otro archivo." />
         </div>
       ) : state.error ? null : (
-        <p className="mt-4 text-sm text-[var(--muted)]">Buscando documentos…</p>
+        <p className="text-[var(--muted)]">Buscando documentos…</p>
       )}
+      </div>
     </section>
   )
 }

@@ -47,46 +47,46 @@ export function DepartmentEditorModal({
 
   return (
     <ResponsiveSheet titleId="department-editor-title" onClose={onClose}>
-        <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">{eyebrow}</p>
-        <h3 id="department-editor-title" className="mt-1 text-2xl font-bold">{title}</h3>
+        <p className="eyebrow">{eyebrow}</p>
+        <h3 id="department-editor-title" className="text-lg font-semibold">{title}</h3>
 
-        <div className="mt-5 space-y-4">
-          <label className="block text-sm font-bold">
+        <div className="mt-5 space-y-3">
+          <label className="block text-[13px] font-medium">
             Nombre
             <input
               value={form.name}
               onChange={(event) => setForm({ ...form, name: event.target.value })}
               autoFocus
               placeholder="Ej. Departamento 3"
-              className="field-input mt-2"
+              className="field-input mt-1"
             />
           </label>
-          <label className="block text-sm font-bold">
+          <label className="block text-[13px] font-medium">
             Dirección
             <input
               value={form.address}
               onChange={(event) => setForm({ ...form, address: event.target.value })}
               placeholder="Opcional"
-              className="field-input mt-2"
+              className="field-input mt-1"
             />
           </label>
-          <label className="block text-sm font-bold">
+          <label className="block text-[13px] font-medium">
             Descripción
             <textarea
               rows={3}
               value={form.description}
               onChange={(event) => setForm({ ...form, description: event.target.value })}
               placeholder="Opcional"
-              className="field-input mt-2 min-h-0 resize-y"
+              className="field-input mt-1 min-h-0 resize-y"
             />
           </label>
-          <label className="block text-sm font-bold">
+          <label className="block text-[13px] font-medium">
             Estado
             <select
               value={form.status}
               onChange={(event) => setForm({ ...form, status: event.target.value as DepartmentInput['status'] })}
               disabled={hasActiveContract}
-              className="field-input mt-2"
+              className="field-input mt-1"
             >
               <option value="ACTIVO">Activo</option>
               <option value="MANTENIMIENTO">En mantenimiento</option>
@@ -104,12 +104,12 @@ export function DepartmentEditorModal({
           <p className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p>
         ) : null}
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:justify-end">
           <button
             type="button"
             disabled={saving}
             onClick={onClose}
-            className="min-h-11 border border-[var(--border)] text-sm font-bold hover:bg-[var(--canvas)]"
+            className="btn btn-secondary"
           >
             Cancelar
           </button>
@@ -117,7 +117,7 @@ export function DepartmentEditorModal({
             type="button"
             disabled={saving}
             onClick={() => void submit()}
-            className="min-h-11 bg-[var(--primary)] text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]"
+            className="btn btn-primary"
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </button>

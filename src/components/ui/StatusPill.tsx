@@ -11,8 +11,7 @@ const TONES: Record<PillTone, string> = {
 
 export function StatusPill({ children, tone }: { children: ReactNode; tone: PillTone }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold ${TONES[tone]}`}>
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[4px] px-1.5 py-0.5 text-xs font-medium ${TONES[tone]}`}>
       {children}
     </span>
   )
