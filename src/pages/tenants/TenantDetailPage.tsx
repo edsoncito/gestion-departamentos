@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
+import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
 import type { ContractInput, TenantInput } from '../../types/database'
+import { daysUntilExpiry, expiryLabel, needsRenewal } from '../../utils/contracts'
 import { formatDate, formatMoney, toDateInputValue } from '../../utils/format'
 
 function defaultEndDate() {
@@ -34,6 +37,7 @@ export function TenantDetailPage() {
 
   const [showEdit, setShowEdit] = useState(false)
   const [showAssignment, setShowAssignment] = useState(false)
+  const [showRenewal, setShowRenewal] = useState(false)
   const [showFinalize, setShowFinalize] = useState(false)
   const [tenantForm, setTenantForm] = useState<TenantInput>({ fullName: '', documentId: '', phone: '' })
   const [assignment, setAssignment] = useState<ContractInput>({
@@ -149,7 +153,7 @@ export function TenantDetailPage() {
       </div>
 
       <section className="panel p-5">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">Alquiler actual</p>
             <h3 className="mt-1 text-xl font-bold">{currentDepartment?.name ?? 'Sin departamento asignado'}</h3>
@@ -158,10 +162,14 @@ export function TenantDetailPage() {
                 ? `Desde ${formatDate(activeContract.startDate)} · ${formatMoney(activeContract.monthlyAmount)} mensuales · previsto hasta ${formatDate(activeContract.endDate)}`
                 : 'El inquilino está disponible para una nueva asignación.'}
             </p>
+            {activeContract && needsRenewal(activeContract) ? (
+              <p className="mt-2"><StatusPill tone={daysUntilExpiry(activeContract) < 0 ? 'late' : 'due'}>{expiryLabel(activeContract)}</StatusPill></p>
+            ) : null}
           </div>
           <div className="grid w-full gap-3 sm:flex sm:w-auto sm:flex-wrap">
             {activeContract && currentDepartment ? (
               <>
+                <button type="button" onClick={() => setShowRenewal(true)} className="min-h-11 bg-[var(--primary)] px-4 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">Renovar contrato</button>
                 <Link to={`/departamentos/${currentDepartment.id}`} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 text-sm font-bold hover:border-[var(--primary)]">Ver departamento</Link>
                 <button type="button" onClick={() => { setExitDate(toDateInputValue()); setSaveError(null); setShowFinalize(true) }} className="min-h-11 bg-[var(--danger-bg)] px-4 text-sm font-bold text-[var(--danger-text)] hover:outline hover:outline-1 hover:outline-[var(--danger-border)]">Finalizar alquiler</button>
               </>
@@ -242,6 +250,10 @@ export function TenantDetailPage() {
             {saveError ? <p className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p> : null}
             <div className="mt-6 grid grid-cols-2 gap-3"><button type="button" disabled={saving} onClick={() => setShowAssignment(false)} className="min-h-11 border border-[var(--border)] font-bold">Cancelar</button><button type="button" disabled={saving} onClick={() => void submitAssignment()} className="min-h-11 bg-[var(--primary)] font-bold text-[var(--on-primary)] disabled:bg-[var(--disabled)]">{saving ? 'Asignando…' : 'Crear contrato'}</button></div>
         </ResponsiveSheet>
+      ) : null}
+
+      {showRenewal && activeContract ? (
+        <RenewContractSheet contract={activeContract} onClose={() => setShowRenewal(false)} />
       ) : null}
 
       {showFinalize && activeContract ? (

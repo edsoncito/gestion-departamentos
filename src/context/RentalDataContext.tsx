@@ -13,6 +13,7 @@ import {
   createTenantRow,
   finalizeContractRows,
   loadRentalDatabase,
+  renewContractRows,
   updatePaymentRow,
   updateDepartmentRow,
   updateTenantRow,
@@ -20,6 +21,7 @@ import {
 import type {
   Contract,
   ContractInput,
+  ContractRenewal,
   DepartmentView,
   Department,
   DepartmentInput,
@@ -29,6 +31,7 @@ import type {
   Tenant,
   TenantInput,
 } from '../types/database'
+import { toDateInputValue } from '../utils/format'
 import { useGoogleSession } from './GoogleSessionContext'
 
 interface RentalDataValue {
@@ -41,6 +44,7 @@ interface RentalDataValue {
   createTenant: (input: TenantInput) => Promise<string>
   finalizeContract: (contract: Contract, actualExitDate: string) => Promise<number>
   refresh: () => Promise<void>
+  renewContract: (contract: Contract, renewal: ContractRenewal) => Promise<number>
   savePayment: (payment: Payment, update: PaymentUpdate) => Promise<void>
   updateTenant: (tenant: Tenant, input: TenantInput) => Promise<void>
   updateDepartment: (department: Department, input: DepartmentInput) => Promise<void>
@@ -162,6 +166,24 @@ export function RentalDataProvider({ children }: { children: ReactNode }) {
     [accessToken, data, refresh],
   )
 
+  const renewContract = useCallback(
+    async (contract: Contract, renewal: ContractRenewal) => {
+      if (!accessToken) throw new Error('La sesión de Google no está activa.')
+      // Se relee la hoja para no pisar filas ni duplicar mensualidades si cambió en otro dispositivo.
+      const latest = await loadRentalDatabase(accessToken)
+      const createdPayments = await renewContractRows(
+        accessToken,
+        latest,
+        contract,
+        renewal,
+        toDateInputValue(),
+      )
+      await refresh()
+      return createdPayments
+    },
+    [accessToken, refresh],
+  )
+
   const departmentViews = useMemo<DepartmentView[]>(() => {
     if (!data) return []
     return data.departments.map((department) => {
@@ -190,6 +212,7 @@ export function RentalDataProvider({ children }: { children: ReactNode }) {
       finalizeContract,
       loading,
       refresh,
+      renewContract,
       savePayment,
       updateTenant,
       updateDepartment,
@@ -204,6 +227,7 @@ export function RentalDataProvider({ children }: { children: ReactNode }) {
       finalizeContract,
       loading,
       refresh,
+      renewContract,
       savePayment,
       updateTenant,
       updateDepartment,

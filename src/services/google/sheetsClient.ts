@@ -2,6 +2,7 @@ import { GOOGLE_SHEET_ID } from '../../config/google'
 import type {
   Contract,
   ContractInput,
+  ContractRenewal,
   Department,
   DepartmentInput,
   Payment,
@@ -10,6 +11,7 @@ import type {
   Tenant,
   TenantInput,
 } from '../../types/database'
+import { monthlyPeriods, renewalPeriods } from '../../utils/contracts'
 
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets'
 const DAY_IN_MS = 86_400_000
@@ -36,25 +38,6 @@ function nextId(prefix: string, ids: string[]) {
     return Math.max(highest, match ? Number(match[1]) : 0)
   }, 0) + 1
   return `${prefix}-${String(nextNumber).padStart(3, '0')}`
-}
-
-function monthlyPeriods(startDate: string, endDate: string) {
-  const [startYear, startMonth] = startDate.split('-').map(Number)
-  const [endYear, endMonth] = endDate.split('-').map(Number)
-  const periods: string[] = []
-  let year = startYear
-  let month = startMonth
-
-  while (year < endYear || (year === endYear && month <= endMonth)) {
-    periods.push(`${year}-${String(month).padStart(2, '0')}-01`)
-    month += 1
-    if (month === 13) {
-      month = 1
-      year += 1
-    }
-  }
-
-  return periods
 }
 
 function text(value: unknown) {
@@ -257,6 +240,25 @@ export async function updateTenantRow(
   }])
 }
 
+function pendingPaymentRows(
+  contractId: string,
+  periods: string[],
+  monthlyAmount: number,
+  firstNumber: number,
+) {
+  return periods.map((period, index) => [
+    `PAG-${String(firstNumber + index).padStart(3, '0')}`,
+    contractId,
+    isoToSerial(period),
+    monthlyAmount,
+    '',
+    '',
+    '',
+    'PENDIENTE',
+    '',
+  ])
+}
+
 export async function createContractRows(
   accessToken: string,
   database: RentalDatabase,
@@ -283,17 +285,7 @@ export async function createContractRows(
   const periods = monthlyPeriods(input.startDate, input.endDate)
   if (!periods.length) throw new Error('La fecha prevista de fin debe ser posterior al ingreso.')
 
-  const paymentRows = periods.map((period, index) => [
-    `PAG-${String(firstPaymentNumber + index).padStart(3, '0')}`,
-    contractId,
-    isoToSerial(period),
-    input.monthlyAmount,
-    '',
-    '',
-    '',
-    'PENDIENTE',
-    '',
-  ])
+  const paymentRows = pendingPaymentRows(contractId, periods, input.monthlyAmount, firstPaymentNumber)
 
   await batchUpdateValues(accessToken, [
     {
@@ -321,6 +313,47 @@ export async function createContractRows(
       values: paymentRows,
     },
   ])
+}
+
+export async function renewContractRows(
+  accessToken: string,
+  database: RentalDatabase,
+  contract: Contract,
+  renewal: ContractRenewal,
+  renewedOn: string,
+) {
+  const current = database.contracts.find((item) => item.id === contract.id)
+  if (!current || current.status !== 'ACTIVO') {
+    throw new Error('Solo se puede renovar un contrato activo.')
+  }
+  if (renewal.endDate <= current.endDate) {
+    throw new Error('El nuevo vencimiento debe ser posterior al actual.')
+  }
+  if (!(renewal.monthlyAmount > 0)) {
+    throw new Error('El alquiler mensual debe ser mayor a cero.')
+  }
+
+  const periods = renewalPeriods(current, database.payments, renewal.endDate)
+  const firstPaymentRow = Math.max(1, ...database.payments.map((item) => item.rowNumber)) + 1
+  const firstPaymentNumber = Number(nextId('PAG', database.payments.map((item) => item.id)).split('-')[1])
+  const renewalNote = `Renovado el ${renewedOn}: vencimiento ${current.endDate} → ${renewal.endDate}, mensual Bs ${current.monthlyAmount} → Bs ${renewal.monthlyAmount}.`
+
+  await batchUpdateValues(accessToken, [
+    {
+      range: `Contratos!E${current.rowNumber}:F${current.rowNumber}`,
+      values: [[isoToSerial(renewal.endDate), renewal.monthlyAmount]],
+    },
+    {
+      range: `Contratos!J${current.rowNumber}`,
+      values: [[[current.notes, renewalNote].filter(Boolean).join('\n')]],
+    },
+    ...(periods.length ? [{
+      range: `Pagos!A${firstPaymentRow}:I${firstPaymentRow + periods.length - 1}`,
+      values: pendingPaymentRows(current.id, periods, renewal.monthlyAmount, firstPaymentNumber),
+    }] : []),
+  ])
+
+  return periods.length
 }
 
 function periodDueDate(period: string) {

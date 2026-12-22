@@ -47,7 +47,7 @@ export function DepartmentSnapshotCard({ item }: { item: DepartmentSnapshot }) {
         </p>
       </div>
 
-      <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+      <dl className="my-4 grid gap-3 text-sm sm:grid-cols-2">
         <div>
           <dt className="eyebrow">Este mes</dt>
           <dd className="mt-1 font-medium">

@@ -79,6 +79,11 @@ export interface ContractInput {
   notes: string
 }
 
+export interface ContractRenewal {
+  endDate: string
+  monthlyAmount: number
+}
+
 export interface RentalDatabase {
   departments: Department[]
   tenants: Tenant[]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
 import { DepartmentEditorModal } from '../../components/departments/DepartmentEditorModal'
 import { Icon } from '../../components/ui/Icon'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -8,6 +9,7 @@ import { cellLabel, findPayment } from '../../components/ui/paymentStripUtils'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
 import { useRentalData } from '../../context/RentalDataContext'
 import type { Payment, PaymentMethod, PaymentStatus } from '../../types/database'
+import { expiryLabel, needsRenewal } from '../../utils/contracts'
 import {
   capitalize,
   formatDate,
@@ -51,6 +53,7 @@ export function DepartmentDetailPage() {
 
   const stripPeriods = lastPeriods(12)
   const [showEditor, setShowEditor] = useState(false)
+  const [showRenewal, setShowRenewal] = useState(false)
   const [showDepartmentEditor, setShowDepartmentEditor] = useState(false)
   const [editorMode, setEditorMode] = useState<EditorMode>('register')
   const [selectedPaymentId, setSelectedPaymentId] = useState('')
@@ -199,7 +202,13 @@ export function DepartmentDetailPage() {
         <div className="panel p-4">
           <p className="eyebrow">Contrato</p>
           <p className="mt-2 font-bold">Hasta {formatDate(department.contract?.endDate ?? null)}</p>
-          <p className="mt-1 text-xs text-[var(--muted)]">Estado: {department.contract?.status ?? '—'}</p>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            Estado: {department.contract?.status ?? '—'}
+            {department.contract && needsRenewal(department.contract) ? <b className="text-[var(--danger-text)]"> · {expiryLabel(department.contract)}</b> : null}
+          </p>
+          {department.contract ? (
+            <button type="button" onClick={() => setShowRenewal(true)} className="mt-1 min-h-11 text-sm font-semibold text-[var(--primary)] hover:underline">Renovar contrato →</button>
+          ) : null}
         </div>
       </div>
 
@@ -534,6 +543,10 @@ export function DepartmentDetailPage() {
               </button>
             </div>
         </ResponsiveSheet>
+      ) : null}
+
+      {showRenewal && department.contract ? (
+        <RenewContractSheet contract={department.contract} onClose={() => setShowRenewal(false)} />
       ) : null}
 
       {showDepartmentEditor ? (

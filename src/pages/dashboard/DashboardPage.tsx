@@ -1,13 +1,17 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
 import { DepartmentPaymentsChart } from '../../components/dashboard/DepartmentPaymentsChart'
 import { DepartmentSnapshotCard, type DepartmentSnapshot } from '../../components/dashboard/DepartmentSnapshotCard'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
-import type { Payment } from '../../types/database'
+import type { Contract, Payment } from '../../types/database'
+import { daysUntilExpiry, expiryLabel, needsRenewal } from '../../utils/contracts'
 import {
   capitalize,
   currentPeriod,
+  formatDate,
   formatMoney,
   formatPeriod,
   isSameMonth,
@@ -26,6 +30,7 @@ function todayLabel() {
 
 export function DashboardPage() {
   const { data, loading } = useRentalData()
+  const [renewing, setRenewing] = useState<Contract | null>(null)
   const departments = data?.departments ?? []
   const contracts = data?.contracts ?? []
   const payments = data?.payments ?? []
@@ -100,6 +105,9 @@ export function DashboardPage() {
       nextPaymentId: pending[0]?.id ?? null,
     }
   })
+  const expiring = contracts
+    .filter((contract) => needsRenewal(contract))
+    .sort((left, right) => left.endDate.localeCompare(right.endDate))
   const monthName = new Intl.DateTimeFormat('es-BO', { month: 'short' }).format(new Date()).replace('.', '')
   const line = 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t border-[var(--border-soft)] px-5 py-3.5 first:border-t-0'
 
@@ -121,6 +129,30 @@ export function DashboardPage() {
         title="Resumen"
         description="Cobros, atrasos y ocupación de tus departamentos, según tu hoja de Google Sheets."
       />
+
+      {expiring.length ? (
+        <section className="panel p-5 sm:p-6" aria-labelledby="expiring-title">
+          <h3 id="expiring-title" className="text-base font-semibold">Contratos por renovar</h3>
+          <p className="mt-0.5 text-[13px] text-[var(--muted)]">Sin renovación no se crean las mensualidades siguientes.</p>
+          <div className="mt-3">
+            {expiring.map((contract) => (
+              <div key={contract.id} className="grid items-center gap-x-4 gap-y-2 border-t border-[var(--border-soft)] py-3.5 first:border-t-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="min-w-0">
+                  <p className="font-semibold">{departmentById.get(contract.departmentId)?.name ?? contract.departmentId}</p>
+                  <p className="text-[13px] text-[var(--muted)]">
+                    <Link to={`/inquilinos/${contract.tenantId}`} className="hover:text-[var(--primary)] hover:underline">{tenants.find((item) => item.id === contract.tenantId)?.fullName ?? contract.tenantId}</Link>
+                    {' '}· hasta {formatDate(contract.endDate)}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5 sm:justify-end">
+                  <StatusPill tone={daysUntilExpiry(contract) < 0 ? 'late' : 'due'}>{expiryLabel(contract)}</StatusPill>
+                  <button type="button" onClick={() => setRenewing(contract)} className="min-h-9 bg-[var(--primary)] px-3.5 text-[13px] font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">Renovar</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section aria-labelledby="hero-title" className="flex min-w-0 flex-col justify-between gap-6 rounded-[22px] border border-[var(--hero-line)] bg-[var(--hero)] p-5 text-[var(--hero-ink)] sm:p-7">
@@ -219,6 +251,8 @@ export function DashboardPage() {
 
         <DepartmentPaymentsChart items={paymentsByDepartment} />
       </div>
+
+      {renewing ? <RenewContractSheet contract={renewing} onClose={() => setRenewing(null)} /> : null}
     </section>
   )
 }
