@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
 import { useRentalData } from '../../context/RentalDataContext'
@@ -9,6 +9,7 @@ const EMPTY_TENANT: TenantInput = { fullName: '', documentId: '', phone: '' }
 
 export function TenantsPage() {
   const { createTenant, data } = useRentalData()
+  const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [showEditor, setShowEditor] = useState(false)
   const [form, setForm] = useState<TenantInput>(EMPTY_TENANT)
@@ -31,13 +32,14 @@ export function TenantsPage() {
     setSaving(true)
     setSaveError(null)
     try {
-      await createTenant({
+      const tenantId = await createTenant({
         fullName: form.fullName.trim(),
         documentId: form.documentId.trim(),
         phone: form.phone.trim(),
       })
       setForm(EMPTY_TENANT)
       setShowEditor(false)
+      navigate(`/inquilinos/${tenantId}`)
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'No se pudo crear el inquilino.')
     } finally {
@@ -100,7 +102,7 @@ export function TenantsPage() {
                 <span className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${activeContract ? 'bg-[var(--success-bg)] text-[var(--success-text)]' : 'bg-[var(--neutral-bg)] text-[var(--neutral-text)]'}`}>
                   {activeContract ? 'ALQUILANDO' : 'INACTIVO'}
                 </span>
-                <p className="mt-0 text-sm font-bold text-[var(--primary)] sm:mt-3">Ver detalle →</p>
+                <p className="mt-0 text-sm font-bold text-[var(--primary)] sm:mt-3">Ver perfil →</p>
               </div>
             </Link>
           )

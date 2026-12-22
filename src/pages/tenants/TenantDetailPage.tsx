@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { RenewContractSheet } from '../../components/contracts/RenewContractSheet'
-import { PageHeader } from '../../components/ui/PageHeader'
+import { TenantDataCard } from '../../components/tenants/TenantDataCard'
+import { TenantPayments } from '../../components/tenants/TenantPayments'
 import { ResponsiveSheet } from '../../components/ui/ResponsiveSheet'
 import { StatusPill } from '../../components/ui/StatusPill'
 import { useRentalData } from '../../context/RentalDataContext'
-import type { ContractInput, TenantInput } from '../../types/database'
+import type { ContractInput } from '../../types/database'
 import { daysUntilExpiry, expiryLabel, needsRenewal } from '../../utils/contracts'
-import { formatDate, formatMoney, toDateInputValue } from '../../utils/format'
+import { formatDate, formatMoney, initials, paymentState, toDateInputValue } from '../../utils/format'
 
 function defaultEndDate() {
   const today = new Date()
@@ -19,7 +20,7 @@ function defaultEndDate() {
 
 export function TenantDetailPage() {
   const { tenantId } = useParams()
-  const { assignTenant, data, finalizeContract, updateTenant } = useRentalData()
+  const { assignTenant, data, finalizeContract, loading } = useRentalData()
   const tenant = data?.tenants.find((item) => item.id === tenantId)
   const contracts = useMemo(
     () => [...(data?.contracts.filter((item) => item.tenantId === tenantId) ?? [])]
@@ -35,11 +36,9 @@ export function TenantDetailPage() {
     (department) => department.status === 'ACTIVO' && !occupiedDepartmentIds.has(department.id),
   ) ?? []
 
-  const [showEdit, setShowEdit] = useState(false)
   const [showAssignment, setShowAssignment] = useState(false)
   const [showRenewal, setShowRenewal] = useState(false)
   const [showFinalize, setShowFinalize] = useState(false)
-  const [tenantForm, setTenantForm] = useState<TenantInput>({ fullName: '', documentId: '', phone: '' })
   const [assignment, setAssignment] = useState<ContractInput>({
     tenantId: tenantId ?? '',
     departmentId: '',
@@ -52,6 +51,10 @@ export function TenantDetailPage() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
 
+  if (!data && loading) {
+    return <p className="panel p-6 text-sm text-[var(--muted)]">Cargando el perfil…</p>
+  }
+
   if (!tenant) {
     return (
       <section className="py-16 text-center">
@@ -61,11 +64,35 @@ export function TenantDetailPage() {
     )
   }
 
-  const openEdit = () => {
-    setTenantForm({ fullName: tenant.fullName, documentId: tenant.documentId, phone: tenant.phone })
-    setSaveError(null)
-    setShowEdit(true)
-  }
+  const contractById = new Map(contracts.map((contract) => [contract.id, contract]))
+  const payments = (data?.payments ?? [])
+    .filter((payment) => contractById.has(payment.contractId) && ['paid', 'late', 'due'].includes(paymentState(payment)))
+    .sort((left, right) => right.period.localeCompare(left.period))
+    .map((payment) => {
+      const departmentId = contractById.get(payment.contractId)?.departmentId ?? ''
+      return {
+        payment,
+        departmentId,
+        departmentName: data?.departments.find((item) => item.id === departmentId)?.name ?? departmentId,
+      }
+    })
+  const pending = payments.filter(({ payment }) => payment.status === 'PENDIENTE')
+  const paid = payments.filter(({ payment }) => payment.status === 'PAGADO')
+  const lateCount = pending.filter(({ payment }) => paymentState(payment) === 'late').length
+  const debt = pending.reduce((total, { payment }) => total + payment.expectedAmount, 0)
+  const totalPaid = paid.reduce((total, { payment }) => total + (payment.paidAmount ?? 0), 0)
+  const lastPaidAt = paid.reduce<string | null>(
+    (latest, { payment }) => (payment.paidAt && payment.paidAt > (latest ?? '') ? payment.paidAt : latest),
+    null,
+  )
+  const firstContract = contracts[contracts.length - 1]
+  const phoneHref = tenant.phone.replace(/[^\d+]/g, '')
+  const stats = [
+    { label: 'Debe hasta hoy', value: formatMoney(debt), detail: pending.length ? `${pending.length} pendiente${pending.length === 1 ? '' : 's'}${lateCount ? ` · ${lateCount} atrasada${lateCount === 1 ? '' : 's'}` : ''}` : 'Está al día', late: lateCount > 0 },
+    { label: 'Total pagado', value: formatMoney(totalPaid), detail: `${paid.length} pago${paid.length === 1 ? '' : 's'}`, late: false },
+    { label: 'Último pago', value: formatDate(lastPaidAt), detail: lastPaidAt ? 'Fecha real de pago' : 'Aún no hay pagos', late: false },
+    { label: 'Inquilino desde', value: formatDate(firstContract?.startDate ?? null), detail: `${contracts.length} contrato${contracts.length === 1 ? '' : 's'}`, late: false },
+  ]
 
   const openAssignment = () => {
     setAssignment({
@@ -78,27 +105,6 @@ export function TenantDetailPage() {
     })
     setSaveError(null)
     setShowAssignment(true)
-  }
-
-  const submitEdit = async () => {
-    if (!tenantForm.fullName.trim() || !tenantForm.documentId.trim() || !tenantForm.phone.trim()) {
-      setSaveError('Completá el nombre, el carné y el teléfono.')
-      return
-    }
-    setSaving(true)
-    setSaveError(null)
-    try {
-      await updateTenant(tenant, {
-        fullName: tenantForm.fullName.trim(),
-        documentId: tenantForm.documentId.trim(),
-        phone: tenantForm.phone.trim(),
-      })
-      setShowEdit(false)
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : 'No se pudieron guardar los datos.')
-    } finally {
-      setSaving(false)
-    }
   }
 
   const submitAssignment = async () => {
@@ -147,40 +153,64 @@ export function TenantDetailPage() {
   return (
     <section className="space-y-7">
       <Link to="/inquilinos" className="inline-flex text-sm font-bold text-[var(--primary)] hover:underline">← Volver a inquilinos</Link>
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <PageHeader eyebrow={tenant.id} title={tenant.fullName} description={`CI ${tenant.documentId} · Tel. ${tenant.phone}`} />
-        <button type="button" onClick={openEdit} className="min-h-11 w-full shrink-0 border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-bold hover:border-[var(--primary)] sm:w-auto">Editar datos</button>
-      </div>
-
-      <section className="panel p-5">
-        <div className="flex flex-col gap-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">Alquiler actual</p>
-            <h3 className="mt-1 text-xl font-bold">{currentDepartment?.name ?? 'Sin departamento asignado'}</h3>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {activeContract
-                ? `Desde ${formatDate(activeContract.startDate)} · ${formatMoney(activeContract.monthlyAmount)} mensuales · previsto hasta ${formatDate(activeContract.endDate)}`
-                : 'El inquilino está disponible para una nueva asignación.'}
-            </p>
-            {activeContract && needsRenewal(activeContract) ? (
-              <p className="mt-2"><StatusPill tone={daysUntilExpiry(activeContract) < 0 ? 'late' : 'due'}>{expiryLabel(activeContract)}</StatusPill></p>
-            ) : null}
-          </div>
-          <div className="grid w-full gap-3 sm:flex sm:w-auto sm:flex-wrap">
-            {activeContract && currentDepartment ? (
-              <>
-                <button type="button" onClick={() => setShowRenewal(true)} className="min-h-11 bg-[var(--primary)] px-4 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">Renovar contrato</button>
-                <Link to={`/departamentos/${currentDepartment.id}`} className="inline-flex min-h-11 items-center rounded-xl border border-[var(--border)] px-4 text-sm font-bold hover:border-[var(--primary)]">Ver departamento</Link>
-                <button type="button" onClick={() => { setExitDate(toDateInputValue()); setSaveError(null); setShowFinalize(true) }} className="min-h-11 bg-[var(--danger-bg)] px-4 text-sm font-bold text-[var(--danger-text)] hover:outline hover:outline-1 hover:outline-[var(--danger-border)]">Finalizar alquiler</button>
-              </>
-            ) : (
-              <button type="button" onClick={openAssignment} disabled={!availableDepartments.length} className="min-h-11 bg-[var(--primary)] px-5 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]">
-                {availableDepartments.length ? 'Asignar departamento' : 'No hay departamentos disponibles'}
-              </button>
-            )}
+      <header className="flex flex-col gap-5 sm:flex-row sm:items-center">
+        <span aria-hidden="true" className="grid size-20 shrink-0 place-items-center rounded-full bg-[var(--accent-soft)] text-2xl font-semibold text-[var(--success-text)]">{initials(tenant.fullName)}</span>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{tenant.id}</p>
+          <h2 className="mt-1 break-words text-[1.75rem] font-semibold leading-tight tracking-[-0.02em]">{tenant.fullName}</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <StatusPill tone={activeContract ? 'paid' : 'neutral'}>{activeContract ? 'Alquilando' : 'Sin alquiler activo'}</StatusPill>
+            {lateCount ? <StatusPill tone="late">{`${lateCount} atrasada${lateCount === 1 ? '' : 's'}`}</StatusPill> : null}
           </div>
         </div>
-      </section>
+        {phoneHref ? <a href={`tel:${phoneHref}`} className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-semibold hover:border-[var(--primary)]">Llamar</a> : null}
+      </header>
+
+      <dl className="panel grid grid-cols-2 gap-px bg-[var(--border-soft)] lg:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label} className="min-w-0 bg-[var(--surface)] p-4 sm:p-5">
+            <dt className="text-[13px] text-[var(--muted)]">{stat.label}</dt>
+            <dd className={`mt-1 text-lg font-semibold tabular-nums ${stat.late ? 'text-[var(--danger-text)]' : ''}`}>{stat.value}</dd>
+            <dd className="mt-0.5 text-[12.5px] text-[var(--muted)]">{stat.detail}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <TenantDataCard key={tenant.id} tenant={tenant} />
+        <div className="min-w-0 space-y-5">
+          <section className="panel p-5 sm:p-6">
+            <div className="flex flex-col gap-5">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.08em] text-[var(--muted)]">Alquiler actual</p>
+                <h3 className="mt-1 text-xl font-bold">{currentDepartment?.name ?? 'Sin departamento asignado'}</h3>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  {activeContract
+                    ? `Desde ${formatDate(activeContract.startDate)} · ${formatMoney(activeContract.monthlyAmount)} mensuales · previsto hasta ${formatDate(activeContract.endDate)}`
+                    : 'El inquilino está disponible para una nueva asignación.'}
+                </p>
+                {activeContract && needsRenewal(activeContract) ? (
+                  <p className="mt-2"><StatusPill tone={daysUntilExpiry(activeContract) < 0 ? 'late' : 'due'}>{expiryLabel(activeContract)}</StatusPill></p>
+                ) : null}
+              </div>
+              <div className="grid w-full gap-3 sm:flex sm:w-auto sm:flex-wrap">
+                {activeContract && currentDepartment ? (
+                  <>
+                    <button type="button" onClick={() => setShowRenewal(true)} className="min-h-11 bg-[var(--primary)] px-4 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)]">Renovar contrato</button>
+                    <Link to={`/departamentos/${currentDepartment.id}`} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-4 text-sm font-bold hover:border-[var(--primary)]">Ver departamento</Link>
+                    <button type="button" onClick={() => { setExitDate(toDateInputValue()); setSaveError(null); setShowFinalize(true) }} className="min-h-11 bg-[var(--danger-bg)] px-4 text-sm font-bold text-[var(--danger-text)] hover:outline hover:outline-1 hover:outline-[var(--danger-border)]">Finalizar alquiler</button>
+                  </>
+                ) : (
+                  <button type="button" onClick={openAssignment} disabled={!availableDepartments.length} className="min-h-11 bg-[var(--primary)] px-5 text-sm font-bold text-[var(--on-primary)] hover:bg-[var(--primary-hover)] disabled:bg-[var(--disabled)]">
+                    {availableDepartments.length ? 'Asignar departamento' : 'No hay departamentos disponibles'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+          <TenantPayments key={tenant.id} items={payments} />
+        </div>
+      </div>
 
       <section>
         <div className="mb-3">
@@ -223,19 +253,6 @@ export function TenantDetailPage() {
           </table>
         </div>
       </section>
-
-      {showEdit ? (
-        <ResponsiveSheet titleId="edit-tenant-title" onClose={() => setShowEdit(false)}>
-            <h3 id="edit-tenant-title" className="text-2xl font-bold">Editar inquilino</h3>
-            <div className="mt-5 space-y-4">
-              <label className="block text-sm font-bold">Nombre completo<input value={tenantForm.fullName} onChange={(event) => setTenantForm({ ...tenantForm, fullName: event.target.value })} className="field-input mt-2" /></label>
-              <label className="block text-sm font-bold">Carné de identidad<input value={tenantForm.documentId} onChange={(event) => setTenantForm({ ...tenantForm, documentId: event.target.value })} className="field-input mt-2" /></label>
-              <label className="block text-sm font-bold">Teléfono<input value={tenantForm.phone} onChange={(event) => setTenantForm({ ...tenantForm, phone: event.target.value })} className="field-input mt-2" /></label>
-            </div>
-            {saveError ? <p className="mt-4 rounded-xl bg-[var(--danger-bg)] px-3 py-2 text-sm text-[var(--danger-text)]">{saveError}</p> : null}
-            <div className="mt-6 grid grid-cols-2 gap-3"><button type="button" disabled={saving} onClick={() => setShowEdit(false)} className="min-h-11 border border-[var(--border)] font-bold">Cancelar</button><button type="button" disabled={saving} onClick={() => void submitEdit()} className="min-h-11 bg-[var(--primary)] font-bold text-[var(--on-primary)] disabled:bg-[var(--disabled)]">{saving ? 'Guardando…' : 'Guardar'}</button></div>
-        </ResponsiveSheet>
-      ) : null}
 
       {showAssignment ? (
         <ResponsiveSheet titleId="assign-title" onClose={() => setShowAssignment(false)}>

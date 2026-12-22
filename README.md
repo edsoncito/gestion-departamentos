@@ -12,6 +12,9 @@ Los contratos se renuevan desde el resumen, el departamento o el inquilino: se a
 mismo contrato, se crean solo las mensualidades que faltan y el cambio queda anotado en
 sus observaciones. El resumen avisa 30 días antes de cada vencimiento.
 
+Cada inquilino tiene un perfil con su deuda, pagos, contrato actual e historial; sus datos
+se editan en la misma página.
+
 Los departamentos se pueden crear y editar desde la aplicación. Cada inmueble
 mantiene nombre, dirección, descripción y estado; si tiene un alquiler activo,
 primero se debe finalizar ese alquiler antes de marcarlo inactivo o en mantenimiento.

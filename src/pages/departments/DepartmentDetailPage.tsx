@@ -193,6 +193,7 @@ export function DepartmentDetailPage() {
           <p className="eyebrow">Inquilino</p>
           <p className="mt-2 font-bold">{department.tenant?.fullName ?? '—'}</p>
           <p className="mt-1 text-xs text-[var(--muted)]">Tel. {department.tenant?.phone ?? '—'}</p>
+          {department.tenant ? <Link to={`/inquilinos/${department.tenant.id}`} className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold text-[var(--primary)] hover:underline">Ver perfil →</Link> : null}
         </div>
         <div className="panel p-4">
           <p className="eyebrow">Alquiler mensual</p>
